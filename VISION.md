@@ -23,7 +23,7 @@ It has two faces:
 | # | Principle | What it means in practice |
 |---|-----------|---------------------------|
 | P1 | **French first, Arabic equal** | French is the default language. Every user-facing string exists in `fr.ts` *and* `ar.ts`. Arabic switches the whole layout to RTL (`dir="rtl"`); CSS uses logical properties (`inset-inline`, `margin-inline`) so nothing is hard-coded left/right. |
-| P2 | **Liquid Glass identity** | One surface language: frosted glass over a live GLSL wallpaper. Light source top-left (mirrored in RTL). One travelling beam per screen at most. Dark + light themes, user-toggled. No flat white cards, no default focus rings. |
+| P2 | **Simple, light, static** | Light mode only. Cloudflare-style palette: white / `#f7f7f8` surfaces, thin grey borders, one orange accent (`#f6821f`, hero `#ff6633`), dark text `#1d1d1f`, Inter font. Static background (no animation, no WebGL, no blur); the only colour block is the orange hero band with a static dot texture. Pill-shaped buttons. |
 | P3 | **SVG only for icons and illustrations** | Icons are inline SVG from `src/ui/icons.ts` (24px grid, 1.7 stroke). No icon fonts, no PNG icons. Product illustrations are SVG until real photos exist. |
 | P4 | **Mobile first, responsive** | Hamburger drawer under 920px, 44px minimum tap targets, no hover-only feature. |
 | P5 | **Storage behind an interface** | Routes only talk to `Store` (`backend/app/storage/base.py`). Switching JSON → MariaDB must not touch a route. |
@@ -35,19 +35,18 @@ It has two faces:
 
 | Layer | Choice |
 |-------|--------|
-| Frontend | **Vite · TypeScript** (no framework, tiny safe `html` templating), **Three.js + GLSL** wallpaper (`src/three/`) |
+| Frontend | **Vite · TypeScript** (no framework, tiny safe `html` templating). Three.js + GLSL removed on 2026-12-09 for a static design. |
 | Backend | **Flask** (Python 3.13) + gunicorn |
 | Database | **MariaDB** — *postponed to Phase 2 (OVH VPS)*. Phase 1 uses a JSON file. |
 | Hosting | **Render** free web service, Docker runtime (Phase 1) → **OVH VPS** (Phase 2) |
-| Fonts | Manrope (Latin) + IBM Plex Sans Arabic + JetBrains Mono |
+| Fonts | Inter (Latin) + IBM Plex Sans Arabic + JetBrains Mono |
 
 ## 4. Architecture
 
 ```
 frontend/  (Vite build → frontend/dist)
-  src/three/        GLSL liquid wallpaper (lazy-loaded after first paint)
   src/i18n/         fr.ts (default) · ar.ts (RTL)
-  src/ui/           icons, layout (header + hamburger drawer), glass helpers
+  src/ui/           icons, layout (header + hamburger drawer), toasts
   src/pages/shop/   home · catalog · product · cart/checkout
   src/pages/auth/   login · reset-password
   src/pages/admin/  dashboard · products · orders · admins · account
@@ -77,7 +76,7 @@ over. Email delivery is Phase 3.
 
 ### Phase 1 — Showroom on Render (free) ✅ in progress
 - [x] Logo and brand mark (`docs/brand/`)
-- [x] Liquid Glass theme, dark/light, Three.js + GLSL wallpaper
+- [x] ~~Liquid Glass theme, dark/light, Three.js wallpaper~~ → replaced by a static light theme (Cloudflare-style palette)
 - [x] French default + Arabic RTL, language switch
 - [x] Hamburger menu, responsive layout, SVG icon set
 - [x] Storefront: home, catalogue (new/used, category, search, sort), product, cart, cash-on-delivery order
@@ -111,6 +110,7 @@ over. Email delivery is Phase 3.
 | 2026-12-09 | Hash routing (`#/…`) | Works on any static host and needs no server rewrites. |
 | 2026-12-09 | No frontend framework | Small bundle, full control of the glass/RTL details; a tiny escaped `html` template tag prevents XSS. |
 | 2026-12-09 | Reset links instead of emails | No email provider yet; links are single-use, hashed at rest, 1-hour expiry. |
+| 2026-12-09 | Drop Liquid Glass, Three.js and dark mode; static light theme in a Cloudflare-style palette | Owner asked for the simplest possible look, light mode only, no moving background. JS bundle went from ~520 kB to ~57 kB. |
 | 2026-12-09 | gunicorn with 1 worker | JSON store and login throttle live in one process. Revisit in Phase 2. |
 
 ## 7. Known limits (Phase 1)
@@ -128,3 +128,6 @@ over. Email delivery is Phase 3.
   reset link), logo, Docker + Render deployment, VISION.md.
 - **2026-12-09** — Render web service `chicora` created (free plan, Frankfurt, Docker):
   https://chicora-a3ee.onrender.com
+- **2026-12-09** — Redesign: light mode only, static background, Cloudflare-style palette
+  (orange hero band, white cards, pill buttons). Removed Three.js/GLSL, glass blur, travelling
+  beam, cursor spotlight and theme toggle. Logo recoloured to orange.

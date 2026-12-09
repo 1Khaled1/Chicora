@@ -10,7 +10,6 @@ export const fr = {
   "nav.menu": "Menu",
   "nav.close": "Fermer",
   "nav.lang": "العربية",
-  "nav.theme": "Changer de thème",
 
   "home.kicker": "Nouvelle saison · Tunisie",
   "home.title": "Des vêtements qui ont une histoire — ou qui vont en écrire une.",

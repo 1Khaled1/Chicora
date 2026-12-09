@@ -3,7 +3,6 @@ import { t, tErr } from "../../i18n";
 import { $, html, mount, type SafeHtml } from "../../lib/html";
 import { navigate, type Ctx } from "../../router";
 import { currentUser, setUser } from "../../state";
-import { sizeBeams } from "../../ui/beam";
 import { icon, logoMark } from "../../ui/icons";
 import { renderShell } from "../../ui/layout";
 
@@ -32,7 +31,6 @@ export async function loginPage({ view }: Ctx) {
     view,
     html`<div class="auth-wrap">
       <form class="auth-card glass glass-strong" id="login" novalidate>
-        <svg class="beam" aria-hidden="true"><rect pathLength="100" rx="26" ry="26" /></svg>
         <div class="auth-logo">${logoMark(56)}</div>
         <h1>${t("auth.title")}</h1>
         <p class="muted">${t("auth.subtitle")}</p>
@@ -44,7 +42,6 @@ export async function loginPage({ view }: Ctx) {
       </form>
     </div>`,
   );
-  sizeBeams(view);
   wirePasswordToggles(view);
 
   const form = $<HTMLFormElement>("#login", view)!;

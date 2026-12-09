@@ -4,20 +4,6 @@ import { currentPath, render } from "../router";
 import { cartCount, currentUser } from "../state";
 import { icon, logoMark } from "./icons";
 
-const THEME_KEY = "chicora.theme";
-
-export function applyTheme() {
-  const saved = localStorage.getItem(THEME_KEY);
-  document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
-}
-
-function toggleTheme() {
-  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-  localStorage.setItem(THEME_KEY, next);
-  document.documentElement.dataset.theme = next;
-  renderShell();
-}
-
 const links = () => [
   { href: "#/", label: t("nav.home"), ic: "home" },
   { href: "#/shop", label: t("nav.shop"), ic: "shop" },
@@ -27,12 +13,11 @@ const links = () => [
 
 export function renderShell() {
   const user = currentUser();
-  const light = document.documentElement.dataset.theme === "light";
   const n = cartCount();
 
   mount(
     $("#header")!,
-    html`<div class="header-bar glass">
+    html`<div class="header-bar">
       <button class="icon-btn hamburger" id="menu-open" aria-label="${t("nav.menu")}" aria-expanded="false" aria-controls="drawer">${icon("menu")}</button>
       <a class="brand" href="#/" aria-label="Chicora">${logoMark(34)}<span class="brand-text"><b>chicora</b><small>${t("brand.tagline")}</small></span></a>
       <nav class="top-nav" aria-label="Principal">
@@ -40,7 +25,6 @@ export function renderShell() {
       </nav>
       <div class="header-actions">
         <button class="icon-btn hide-sm" id="lang-btn" aria-label="${t("nav.lang")}" title="${t("nav.lang")}">${icon("globe")}<span class="lang-code">${lang() === "fr" ? "ع" : "FR"}</span></button>
-        <button class="icon-btn hide-sm" id="theme-btn" aria-label="${t("nav.theme")}" title="${t("nav.theme")}">${icon(light ? "moon" : "sun")}</button>
         <a class="icon-btn hide-sm" href="${user ? "#/admin" : "#/login"}" aria-label="${user ? t("nav.backoffice") : t("nav.login")}" title="${user ? t("nav.backoffice") : t("nav.login")}">${icon(user ? "dashboard" : "user")}</a>
         <a class="icon-btn cart-btn" href="#/cart" aria-label="${t("nav.cart")} (${n})">${icon("bag")}${n ? html`<span class="badge">${n}</span>` : ""}</a>
       </div>
@@ -50,7 +34,7 @@ export function renderShell() {
   mount(
     $("#drawer")!,
     html`<div class="drawer-scrim" data-close></div>
-    <aside class="drawer-panel glass" role="dialog" aria-modal="true" aria-label="${t("nav.menu")}">
+    <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="${t("nav.menu")}">
       <div class="drawer-head">
         <span class="brand">${logoMark(30)}<b>chicora</b></span>
         <button class="icon-btn" data-close aria-label="${t("nav.close")}">${icon("close")}</button>
@@ -63,7 +47,6 @@ export function renderShell() {
       </nav>
       <div class="drawer-foot">
         <button class="btn ghost" id="lang-btn-2">${icon("globe")}${t("nav.lang")}</button>
-        <button class="btn ghost" id="theme-btn-2" aria-label="${t("nav.theme")}">${icon(light ? "moon" : "sun")}</button>
       </div>
     </aside>`,
   );
@@ -83,8 +66,6 @@ export function renderShell() {
   };
   $("#lang-btn")!.onclick = switchLang;
   $("#lang-btn-2")!.onclick = switchLang;
-  $("#theme-btn")!.onclick = toggleTheme;
-  $("#theme-btn-2")!.onclick = toggleTheme;
   $("#menu-open")!.onclick = openDrawer;
   $$("[data-close]", $("#drawer")!).forEach((el) => el.addEventListener("click", closeDrawer));
   markActive(currentPath());

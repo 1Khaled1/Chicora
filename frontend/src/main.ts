@@ -15,10 +15,8 @@ import { productPage } from "./pages/shop/product";
 import { fallback, onRendered, route, startRouter } from "./router";
 import { loadUser } from "./state";
 import { icon } from "./ui/icons";
-import { applyTheme, closeDrawer, markActive, renderShell } from "./ui/layout";
-import { initSpotlight } from "./ui/spotlight";
+import { closeDrawer, markActive, renderShell } from "./ui/layout";
 
-applyTheme();
 applyLang();
 
 route("/", homePage);
@@ -51,10 +49,4 @@ document.querySelector(".skip")?.addEventListener("click", (e) => {
   await loadUser();
   renderShell();
   startRouter();
-  initSpotlight();
-  // Three.js is ~150 kB: load it after the first paint, the CSS gradient covers until then.
-  const canvas = document.getElementById("bg") as HTMLCanvasElement;
-  const boot = () => import("./three/background").then((m) => m.startBackground(canvas));
-  if ("requestIdleCallback" in window) requestIdleCallback(boot, { timeout: 1200 });
-  else setTimeout(boot, 200);
 })();

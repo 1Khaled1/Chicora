@@ -45,7 +45,7 @@ export function icon(name: keyof typeof P | string, cls = ""): SafeHtml {
 
 export function logoMark(size = 34): SafeHtml {
   return raw(`<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
-  <defs><linearGradient id="lm-g" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#ffb36b"/><stop offset=".5" stop-color="#ff5e7e"/><stop offset="1" stop-color="#b14dff"/></linearGradient></defs>
+  <defs><linearGradient id="lm-g" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#fbad41"/><stop offset=".5" stop-color="#f6821f"/><stop offset="1" stop-color="#e0501b"/></linearGradient></defs>
   <path d="M32 7c-3.4 0-5.2 2.4-5.2 4.6 0 2.6 2.2 4 5.2 4.8V19" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
   <path d="M45.4 24.6A19 19 0 1 0 45.4 51.4" fill="none" stroke="url(#lm-g)" stroke-width="6.5" stroke-linecap="round"/>
   <path d="M24 38h13" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>`);

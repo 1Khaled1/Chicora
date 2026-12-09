@@ -12,7 +12,6 @@ export const ar: Dict = {
   "nav.menu": "القائمة",
   "nav.close": "إغلاق",
   "nav.lang": "Français",
-  "nav.theme": "تغيير المظهر",
 
   "home.kicker": "موسم جديد · تونس",
   "home.title": "ملابس لها قصة — أو ستكتب قصتها معك.",

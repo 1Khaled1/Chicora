@@ -3,11 +3,11 @@
 # Chicora
 
 E-commerce for new and second-hand clothes: a storefront and a backoffice, in French (default)
-and Arabic (RTL), with a Liquid Glass look.
+and Arabic (RTL), with a simple light design.
 
 **Live:** https://chicora-a3ee.onrender.com
 
-**Stack:** Vite · TypeScript · Three.js + GLSL · Flask · MariaDB (planned, Phase 2)
+**Stack:** Vite · TypeScript · Flask · MariaDB (planned, Phase 2)
 
 See **[VISION.md](VISION.md)** for the principles, architecture and roadmap. Update it with every change.
 

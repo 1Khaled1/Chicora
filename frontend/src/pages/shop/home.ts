@@ -3,7 +3,6 @@ import { t } from "../../i18n";
 import { html, mount } from "../../lib/html";
 import type { Ctx } from "../../router";
 import { icon } from "../../ui/icons";
-import { sizeBeams } from "../../ui/beam";
 import { productCard } from "./common";
 
 export async function homePage({ view }: Ctx) {
@@ -16,8 +15,7 @@ export async function homePage({ view }: Ctx) {
   mount(
     view,
     html`<section class="hero">
-        <div class="hero-card glass glass-strong">
-          <svg class="beam" aria-hidden="true"><rect pathLength="100" rx="28" ry="28" /></svg>
+        <div class="hero-card">
           <span class="kicker">${icon("sparkle")} ${t("home.kicker")}</span>
           <h1>${t("home.title")}</h1>
           <p class="lead">${t("home.lead")}</p>
@@ -49,5 +47,4 @@ export async function homePage({ view }: Ctx) {
         <div class="grid products">${products.map((p, i) => productCard(p, i))}</div>
       </section>`,
   );
-  sizeBeams(view);
 }
