@@ -1,0 +1,257 @@
+"""Products (public + backoffice) and orders."""
+from __future__ import annotations
+
+import re
+
+from flask import Blueprint, current_app, g, jsonify, request
+
+from .security import error, login_required, new_id, now
+
+bp = Blueprint("catalog", __name__, url_prefix="/api")
+
+CONDITIONS = ("new", "used")
+CATEGORIES = ("women", "men", "kids", "accessories")
+KINDS = ("tshirt", "shirt", "dress", "jacket", "jeans", "hoodie", "bag", "shoes", "scarf")
+PALETTES = ("rose", "sand", "ink", "olive", "sky", "plum")
+GRADES = ("like_new", "very_good", "good")  # only for used items
+ORDER_STATUSES = ("pending", "confirmed", "shipped", "delivered", "cancelled")
+PHONE_RE = re.compile(r"^[+\d][\d\s]{7,18}$")
+URL_RE = re.compile(r"^https://[^\s\"'<>]{4,500}$")
+
+
+def _public(p: dict) -> dict:
+    return {k: p.get(k) for k in (
+        "id", "name_fr", "name_ar", "description_fr", "description_ar", "price", "old_price",
+        "condition", "grade", "category", "kind", "sizes", "stock", "image_url", "palette", "brand",
+        "created_at",
+    )}
+
+
+# ---------------- public ----------------
+@bp.get("/products")
+def list_products():
+    items = [p for p in current_app.store.all("products") if p.get("active")]
+    cond = request.args.get("condition")
+    cat = request.args.get("category")
+    q = request.args.get("q", "").strip().lower()[:60]
+    if cond in CONDITIONS:
+        items = [p for p in items if p["condition"] == cond]
+    if cat in CATEGORIES:
+        items = [p for p in items if p["category"] == cat]
+    if q:
+        items = [p for p in items if q in " ".join(
+            str(p.get(k, "")) for k in ("name_fr", "name_ar", "brand")).lower()]
+    sort = request.args.get("sort", "new")
+    if sort == "price_asc":
+        items.sort(key=lambda p: p["price"])
+    elif sort == "price_desc":
+        items.sort(key=lambda p: -p["price"])
+    else:
+        items.sort(key=lambda p: -p.get("created_at", 0))
+    return jsonify({"products": [_public(p) for p in items]})
+
+
+@bp.get("/products/<pid>")
+def get_product(pid):
+    p = current_app.store.get("products", pid)
+    if not p or not p.get("active"):
+        return error("not_found", 404)
+    return jsonify({"product": _public(p)})
+
+
+@bp.post("/orders")
+def create_order():
+    body = request.get_json(silent=True) or {}
+    cust = body.get("customer") or {}
+    name = str(cust.get("name", "")).strip()[:80]
+    phone = str(cust.get("phone", "")).strip()[:20]
+    city = str(cust.get("city", "")).strip()[:60]
+    address = str(cust.get("address", "")).strip()[:200]
+    if not (name and city and address) or not PHONE_RE.match(phone):
+        return error("invalid_customer")
+    raw = body.get("items")
+    if not isinstance(raw, list) or not 0 < len(raw) <= 30:
+        return error("invalid_items")
+
+    store = current_app.store
+    lines, total = [], 0.0
+    for it in raw:
+        if not isinstance(it, dict):
+            return error("invalid_items")
+        p = store.get("products", str(it.get("product_id", "")))
+        try:
+            qty = int(it.get("qty", 1))
+        except (TypeError, ValueError):
+            return error("invalid_items")
+        if not p or not p.get("active") or not 1 <= qty <= 10:
+            return error("invalid_items")
+        if p["stock"] < qty:
+            return error("out_of_stock", 409)
+        size = str(it.get("size", ""))[:10]
+        if p.get("sizes") and size not in p["sizes"]:
+            return error("invalid_size")
+        lines.append({"product_id": p["id"], "name_fr": p["name_fr"], "name_ar": p["name_ar"],
+                      "size": size, "qty": qty, "unit_price": p["price"]})
+        total += p["price"] * qty
+
+    for ln in lines:  # price & stock are always taken from the server, never the client
+        p = store.get("products", ln["product_id"])
+        store.update("products", p["id"], {"stock": p["stock"] - ln["qty"]})
+
+    order = store.insert("orders", {
+        "id": new_id(), "number": f"CH-{now() % 1000000:06d}",
+        "customer": {"name": name, "phone": phone, "city": city, "address": address},
+        "items": lines, "total": round(total, 3), "payment": "cash_on_delivery",
+        "status": "pending", "created_at": now(),
+    })
+    return jsonify({"order": {"id": order["id"], "number": order["number"], "total": order["total"]}}), 201
+
+
+# ---------------- backoffice ----------------
+def _clean_product(body: dict, partial: bool = False):
+    out = {}
+
+    def text(key, maxlen, required):
+        if key in body or not partial:
+            v = str(body.get(key, "") or "").strip()[:maxlen]
+            if required and not v:
+                raise ValueError("missing_fields")
+            out[key] = v
+
+    text("name_fr", 120, True)
+    text("name_ar", 120, True)
+    text("description_fr", 2000, False)
+    text("description_ar", 2000, False)
+    text("brand", 60, False)
+
+    for key, required in (("price", True), ("old_price", False)):
+        if key in body or not partial:
+            v = body.get(key)
+            if v in (None, "") and not required:
+                out[key] = None
+                continue
+            try:
+                v = round(float(v), 3)
+            except (TypeError, ValueError):
+                raise ValueError("invalid_price")
+            if not 0 < v < 100000:
+                raise ValueError("invalid_price")
+            out[key] = v
+    if "stock" in body or not partial:
+        try:
+            out["stock"] = max(0, min(int(body.get("stock", 0)), 100000))
+        except (TypeError, ValueError):
+            raise ValueError("invalid_stock")
+    if "condition" in body or not partial:
+        if body.get("condition") not in CONDITIONS:
+            raise ValueError("invalid_condition")
+        out["condition"] = body["condition"]
+    if "grade" in body or not partial:
+        g_ = body.get("grade") or None
+        if g_ is not None and g_ not in GRADES:
+            raise ValueError("invalid_grade")
+        out["grade"] = g_
+    if "category" in body or not partial:
+        if body.get("category") not in CATEGORIES:
+            raise ValueError("invalid_category")
+        out["category"] = body["category"]
+    if "kind" in body or not partial:
+        if body.get("kind") not in KINDS:
+            raise ValueError("invalid_kind")
+        out["kind"] = body["kind"]
+    if "palette" in body or not partial:
+        pal = body.get("palette") or "rose"
+        out["palette"] = pal if pal in PALETTES else "rose"
+    if "sizes" in body or not partial:
+        sizes = body.get("sizes") or []
+        if isinstance(sizes, str):
+            sizes = [s for s in re.split(r"[,\s]+", sizes) if s]
+        if not isinstance(sizes, list):
+            raise ValueError("invalid_sizes")
+        out["sizes"] = [str(s).strip()[:10] for s in sizes][:15]
+    if "image_url" in body or not partial:
+        url = str(body.get("image_url", "") or "").strip()
+        if url and not URL_RE.match(url):
+            raise ValueError("invalid_image_url")
+        out["image_url"] = url or None
+    if "active" in body or not partial:
+        out["active"] = bool(body.get("active", True))
+    if out.get("condition") == "new":
+        out["grade"] = None
+    return out
+
+
+@bp.get("/admin/products")
+@login_required
+def admin_products():
+    items = sorted(current_app.store.all("products"), key=lambda p: -p.get("created_at", 0))
+    return jsonify({"products": [dict(_public(p), active=p.get("active")) for p in items]})
+
+
+@bp.post("/admin/products")
+@login_required
+def admin_create_product():
+    try:
+        data = _clean_product(request.get_json(silent=True) or {})
+    except ValueError as e:
+        return error(str(e))
+    data.update(id=new_id(), created_at=now(), created_by=g.user["id"])
+    p = current_app.store.insert("products", data)
+    return jsonify({"product": p}), 201
+
+
+@bp.put("/admin/products/<pid>")
+@login_required
+def admin_update_product(pid):
+    if not current_app.store.get("products", pid):
+        return error("not_found", 404)
+    try:
+        data = _clean_product(request.get_json(silent=True) or {}, partial=True)
+    except ValueError as e:
+        return error(str(e))
+    data["updated_at"] = now()
+    return jsonify({"product": current_app.store.update("products", pid, data)})
+
+
+@bp.delete("/admin/products/<pid>")
+@login_required
+def admin_delete_product(pid):
+    if not current_app.store.delete("products", pid):
+        return error("not_found", 404)
+    return jsonify({"ok": True})
+
+
+@bp.get("/admin/orders")
+@login_required
+def admin_orders():
+    items = sorted(current_app.store.all("orders"), key=lambda o: -o.get("created_at", 0))
+    return jsonify({"orders": items})
+
+
+@bp.patch("/admin/orders/<oid>")
+@login_required
+def admin_update_order(oid):
+    status = (request.get_json(silent=True) or {}).get("status")
+    if status not in ORDER_STATUSES:
+        return error("invalid_status")
+    o = current_app.store.update("orders", oid, {"status": status, "updated_at": now()})
+    if not o:
+        return error("not_found", 404)
+    return jsonify({"order": o})
+
+
+@bp.get("/admin/stats")
+@login_required
+def admin_stats():
+    s = current_app.store
+    products, orders = s.all("products"), s.all("orders")
+    return jsonify({
+        "products": len(products),
+        "products_new": sum(1 for p in products if p["condition"] == "new"),
+        "products_used": sum(1 for p in products if p["condition"] == "used"),
+        "low_stock": sum(1 for p in products if p.get("stock", 0) <= 2),
+        "orders": len(orders),
+        "orders_pending": sum(1 for o in orders if o["status"] == "pending"),
+        "revenue": round(sum(o["total"] for o in orders if o["status"] != "cancelled"), 3),
+        "admins": len(s.all("users")),
+    })

@@ -1,0 +1,125 @@
+# Chicora — Vision
+
+> **Living document.** Every change to the project updates this file in the same commit:
+> tick the roadmap, add a line to the *Journal*, and record any new decision.
+> If code and this file disagree, fix one of them before merging.
+
+<p align="center"><img src="docs/brand/logo.svg" alt="Chicora" width="360"></p>
+
+## 1. What Chicora is
+
+Chicora is an online clothing shop for Tunisia that sells **new pieces** (the Chicora
+collection) and **hand-checked second-hand pieces** side by side, with cash on delivery.
+It has two faces:
+
+- **Storefront** — browse, filter new / used, product page, cart, order.
+- **Backoffice** — products, orders, and administrator accounts.
+
+## 2. Fixed principles (do not break these)
+
+| # | Principle | What it means in practice |
+|---|-----------|---------------------------|
+| P1 | **French first, Arabic equal** | French is the default language. Every user-facing string exists in `fr.ts` *and* `ar.ts`. Arabic switches the whole layout to RTL (`dir="rtl"`); CSS uses logical properties (`inset-inline`, `margin-inline`) so nothing is hard-coded left/right. |
+| P2 | **Liquid Glass identity** | One surface language: frosted glass over a live GLSL wallpaper. Light source top-left (mirrored in RTL). One travelling beam per screen at most. Dark + light themes, user-toggled. No flat white cards, no default focus rings. |
+| P3 | **SVG only for icons and illustrations** | Icons are inline SVG from `src/ui/icons.ts` (24px grid, 1.7 stroke). No icon fonts, no PNG icons. Product illustrations are SVG until real photos exist. |
+| P4 | **Mobile first, responsive** | Hamburger drawer under 920px, 44px minimum tap targets, no hover-only feature. |
+| P5 | **Storage behind an interface** | Routes only talk to `Store` (`backend/app/storage/base.py`). Switching JSON → MariaDB must not touch a route. |
+| P6 | **Security by default** | Passwords hashed with scrypt; sessions in HttpOnly/SameSite cookies; CSRF header on every write; login throttling; suspended accounts and password changes kill live sessions; prices and stock are always recomputed on the server; strict CSP. |
+| P7 | **Accessible** | Keyboard reachable, visible focus, `aria-*` on decorative/interactive parts, `prefers-reduced-motion` respected (the WebGL wallpaper freezes to one frame). |
+| P8 | **Free to run until it earns money** | Phase 1 runs on Render's free plan with no paid services. |
+
+## 3. Stack
+
+| Layer | Choice |
+|-------|--------|
+| Frontend | **Vite · TypeScript** (no framework, tiny safe `html` templating), **Three.js + GLSL** wallpaper (`src/three/`) |
+| Backend | **Flask** (Python 3.13) + gunicorn |
+| Database | **MariaDB** — *postponed to Phase 2 (OVH VPS)*. Phase 1 uses a JSON file. |
+| Hosting | **Render** free web service, Docker runtime (Phase 1) → **OVH VPS** (Phase 2) |
+| Fonts | Manrope (Latin) + IBM Plex Sans Arabic + JetBrains Mono |
+
+## 4. Architecture
+
+```
+frontend/  (Vite build → frontend/dist)
+  src/three/        GLSL liquid wallpaper (lazy-loaded after first paint)
+  src/i18n/         fr.ts (default) · ar.ts (RTL)
+  src/ui/           icons, layout (header + hamburger drawer), glass helpers
+  src/pages/shop/   home · catalog · product · cart/checkout
+  src/pages/auth/   login · reset-password
+  src/pages/admin/  dashboard · products · orders · admins · account
+backend/
+  app/auth.py       login / logout / me / change-password / reset-password
+  app/admins.py     super-admin only: create, suspend, activate, reset link
+  app/catalog.py    public catalogue, orders, backoffice CRUD + stats
+  app/storage/      Store interface · JsonStore (now) · MariaDBStore (Phase 2)
+  sql/schema.sql    MariaDB schema, ready for Phase 2
+Dockerfile          builds the frontend, then serves it from Flask
+render.yaml         Render blueprint
+```
+
+One service serves both the API (`/api/*`) and the SPA (hash routing: `#/shop`, `#/admin`…).
+
+### Roles
+
+- **superadmin** — everything, plus the *Administrateurs* page: create admins, suspend /
+  reactivate, generate a one-time password-reset link (valid 1 h). Cannot suspend itself
+  or the last active superadmin.
+- **admin** — products, orders, own account (change password).
+
+Password reset works without email for now: a superadmin generates the link and hands it
+over. Email delivery is Phase 3.
+
+## 5. Roadmap
+
+### Phase 1 — Showroom on Render (free) ✅ in progress
+- [x] Logo and brand mark (`docs/brand/`)
+- [x] Liquid Glass theme, dark/light, Three.js + GLSL wallpaper
+- [x] French default + Arabic RTL, language switch
+- [x] Hamburger menu, responsive layout, SVG icon set
+- [x] Storefront: home, catalogue (new/used, category, search, sort), product, cart, cash-on-delivery order
+- [x] Login / logout, password change, one-time reset links
+- [x] Admin management: create, suspend/reactivate, roles
+- [x] Backoffice: dashboard, products CRUD, orders status
+- [x] Backend tests (`backend/tests`)
+- [x] Docker image + Render web service
+- [ ] Set a custom domain (optional)
+
+### Phase 2 — MariaDB on OVH VPS (after the VPS is bought)
+- [ ] Provision VPS (Debian), MariaDB, nginx + TLS (Let's Encrypt), gunicorn under systemd
+- [ ] Implement `MariaDBStore` (SQLAlchemy Core + PyMySQL), apply `backend/sql/schema.sql`
+- [ ] Move login throttle to the DB (or Redis) so several workers can run
+- [ ] Product photo upload (stored on the VPS, served by nginx)
+- [ ] Nightly database backup
+
+### Phase 3 — Growth
+- [ ] Transactional email (order confirmation, self-service password reset)
+- [ ] Customer accounts and order tracking
+- [ ] Online payment (Konnect / Flouci / D17)
+- [ ] Sell-your-clothes flow for second-hand intake
+- [ ] Audit log of admin actions
+
+## 6. Decisions log
+
+| Date | Decision | Why |
+|------|----------|-----|
+| 2026-12-09 | JSON-file storage behind a `Store` interface for Phase 1 | Database postponed until the OVH VPS; keeps the swap to MariaDB a one-file change. |
+| 2026-12-09 | Single Docker service on Render (Flask serves the built SPA) | One free service, same-origin cookies, no CORS. |
+| 2026-12-09 | Hash routing (`#/…`) | Works on any static host and needs no server rewrites. |
+| 2026-12-09 | No frontend framework | Small bundle, full control of the glass/RTL details; a tiny escaped `html` template tag prevents XSS. |
+| 2026-12-09 | Reset links instead of emails | No email provider yet; links are single-use, hashed at rest, 1-hour expiry. |
+| 2026-12-09 | gunicorn with 1 worker | JSON store and login throttle live in one process. Revisit in Phase 2. |
+
+## 7. Known limits (Phase 1)
+
+- **Data is not persistent on Render free.** The disk is ephemeral and the service sleeps
+  after ~15 minutes without traffic: every restart or deploy returns to the seed catalogue
+  and the bootstrap superadmin only. Real data waits for Phase 2.
+- First visit after sleep takes ~30–60 s (free-plan cold start).
+- Product images are SVG illustrations or an external `https://` URL; no upload yet.
+
+## 8. Journal
+
+- **2026-12-09** — Project bootstrapped: Flask API, Vite/TS SPA, Liquid Glass theme with
+  Three.js wallpaper, FR/AR, storefront, backoffice, admin management (create, suspend,
+  reset link), logo, Docker + Render deployment, VISION.md.

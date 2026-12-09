@@ -1,0 +1,124 @@
+import { api, ApiError, type Product } from "../../api";
+import { loc, money, t, tErr } from "../../i18n";
+import type { Key } from "../../i18n/fr";
+import { $, $$, html, mount } from "../../lib/html";
+import type { Ctx } from "../../router";
+import { PALETTES } from "../../ui/garment";
+import { icon } from "../../ui/icons";
+import { toast } from "../../ui/toast";
+import { visual } from "../shop/common";
+import { adminShell, boHead } from "./shell";
+
+const KINDS = ["tshirt", "shirt", "dress", "jacket", "jeans", "hoodie", "bag", "shoes", "scarf"];
+const CATS = ["women", "men", "kids", "accessories"];
+const GRADES = ["like_new", "very_good", "good"];
+
+export async function productsAdminPage(ctx: Ctx) {
+  const main = await adminShell(ctx.view, "/admin/products");
+  if (!main) return;
+  const { products } = await api.get<{ products: Product[] }>("/admin/products");
+
+  mount(
+    main,
+    html`${boHead(t("bo.products"), html`<button class="btn primary" id="new">${icon("plus")} ${t("bo.new_product")}</button>`)}
+    <div class="table-wrap glass" tabindex="0" role="region" aria-label="${t("bo.products")}">
+      <table class="table">
+        <thead><tr>
+          <th scope="col"></th><th scope="col">${t("bo.name")}</th><th scope="col">${t("bo.condition")}</th>
+          <th scope="col">${t("bo.price")}</th><th scope="col">${t("bo.stock")}</th><th scope="col">${t("bo.status")}</th><th scope="col"></th>
+        </tr></thead>
+        <tbody>
+          ${products.map(
+            (p) => html`<tr>
+              <td class="thumb">${visual(p)}</td>
+              <th scope="row">${loc(p, "name")}<small>${t(`cat.${p.category}`)} · ${p.brand}</small></th>
+              <td>${t(`cond.${p.condition}`)}${p.grade ? html`<small>${t(`grade.${p.grade}` as Key)}</small>` : ""}</td>
+              <td class="num">${money(p.price)}</td>
+              <td class="num ${p.stock <= 2 ? "warn" : ""}">${p.stock}</td>
+              <td><span class="dot ${p.active ? "ok" : "off"}"></span>${p.active ? t("bo.visible") : t("bo.hidden")}</td>
+              <td class="row-actions">
+                <button class="icon-btn sm" data-edit="${p.id}" aria-label="${t("bo.edit")}">${icon("edit")}</button>
+                <button class="icon-btn sm danger" data-del="${p.id}" aria-label="${t("bo.delete")}">${icon("trash")}</button>
+              </td>
+            </tr>`,
+          )}
+        </tbody>
+      </table>
+    </div>
+    <dialog class="modal glass glass-strong" id="pdlg"></dialog>`,
+  );
+
+  $("#new", main)!.onclick = () => openForm(ctx, null);
+  $$<HTMLButtonElement>("[data-edit]", main).forEach(
+    (b) => (b.onclick = () => openForm(ctx, products.find((p) => p.id === b.dataset.edit)!)),
+  );
+  $$<HTMLButtonElement>("[data-del]", main).forEach(
+    (b) =>
+      (b.onclick = async () => {
+        if (!confirm(t("bo.confirm_delete"))) return;
+        try {
+          await api.del(`/admin/products/${b.dataset.del}`);
+          toast(t("bo.deleted"));
+          productsAdminPage(ctx);
+        } catch (e) {
+          toast(tErr((e as ApiError).code), "error");
+        }
+      }),
+  );
+}
+
+function openForm(ctx: Ctx, p: Product | null) {
+  const dlg = $<HTMLDialogElement>("#pdlg", ctx.view)!;
+  const sel = (name: string, values: string[], current: string | null | undefined, label: (v: string) => string, allowEmpty = false) =>
+    html`<select name="${name}">${allowEmpty ? html`<option value="">—</option>` : ""}${values.map(
+      (v) => html`<option value="${v}" ${v === current ? html`selected` : ""}>${label(v)}</option>`,
+    )}</select>`;
+
+  mount(
+    dlg,
+    html`<form method="dialog" id="pform" class="form-grid" novalidate>
+      <div class="modal-head"><h2>${p ? t("bo.edit_product") : t("bo.new_product")}</h2>
+        <button type="button" class="icon-btn" value="cancel" id="pclose" aria-label="${t("bo.cancel")}">${icon("close")}</button></div>
+      <label>${t("bo.name_fr")}<input name="name_fr" required maxlength="120" value="${p?.name_fr ?? ""}" /></label>
+      <label>${t("bo.name_ar")}<input name="name_ar" required maxlength="120" dir="rtl" value="${p?.name_ar ?? ""}" /></label>
+      <label class="span2">${t("bo.desc_fr")}<textarea name="description_fr" rows="2" maxlength="2000">${p?.description_fr ?? ""}</textarea></label>
+      <label class="span2">${t("bo.desc_ar")}<textarea name="description_ar" rows="2" maxlength="2000" dir="rtl">${p?.description_ar ?? ""}</textarea></label>
+      <label>${t("bo.price")}<input name="price" type="number" min="0.1" step="0.001" required value="${p?.price ?? ""}" dir="ltr" /></label>
+      <label>${t("bo.old_price")}<input name="old_price" type="number" min="0" step="0.001" value="${p?.old_price ?? ""}" dir="ltr" /></label>
+      <label>${t("bo.condition")}${sel("condition", ["new", "used"], p?.condition ?? "new", (v) => t(`cond.${v}` as Key))}</label>
+      <label>${t("bo.grade")}${sel("grade", GRADES, p?.grade, (v) => t(`grade.${v}` as Key), true)}</label>
+      <label>${t("bo.category")}${sel("category", CATS, p?.category ?? "women", (v) => t(`cat.${v}` as Key))}</label>
+      <label>${t("bo.kind")}${sel("kind", KINDS, p?.kind ?? "tshirt", (v) => t(`kind.${v}` as Key))}</label>
+      <label>${t("bo.stock")}<input name="stock" type="number" min="0" step="1" value="${p?.stock ?? 1}" dir="ltr" /></label>
+      <label>${t("bo.brand")}<input name="brand" maxlength="60" value="${p?.brand ?? ""}" /></label>
+      <label>${t("bo.sizes")}<input name="sizes" maxlength="80" value="${p?.sizes.join(", ") ?? ""}" dir="ltr" /></label>
+      <label>${t("bo.palette")}${sel("palette", Object.keys(PALETTES), p?.palette ?? "rose", (v) => v)}</label>
+      <label class="span2">${t("bo.image_url")}<input name="image_url" type="url" maxlength="500" value="${p?.image_url ?? ""}" dir="ltr" placeholder="https://…" /></label>
+      <label class="check span2"><input type="checkbox" name="active" ${p?.active === false ? "" : html`checked`} /> ${t("bo.active")}</label>
+      <p class="form-error span2" role="alert"></p>
+      <div class="modal-actions span2">
+        <button type="button" class="btn ghost" id="pcancel">${t("bo.cancel")}</button>
+        <button type="submit" class="btn primary">${icon("check")} ${t("bo.save")}</button>
+      </div>
+    </form>`,
+  );
+  const form = $<HTMLFormElement>("#pform", dlg)!;
+  $("#pclose", dlg)!.onclick = $("#pcancel", dlg)!.onclick = () => dlg.close();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const body: Record<string, unknown> = Object.fromEntries(fd.entries());
+    body.active = fd.has("active");
+    body.grade = body.condition === "used" ? body.grade || null : null;
+    try {
+      if (p) await api.put(`/admin/products/${p.id}`, body);
+      else await api.post("/admin/products", body);
+      dlg.close();
+      toast(t("bo.saved"));
+      productsAdminPage(ctx);
+    } catch (err) {
+      $(".form-error", form)!.textContent = tErr((err as ApiError).code);
+    }
+  };
+  dlg.showModal();
+}

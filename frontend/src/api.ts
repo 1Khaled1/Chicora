@@ -1,0 +1,74 @@
+export class ApiError extends Error {
+  constructor(public code: string, public status: number) {
+    super(code);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: "same-origin",
+      headers: {
+        "X-Chicora": "1", // CSRF guard header, see backend/app/security.py
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError("network", 0);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(data.error || "generic", res.status);
+  return data as T;
+}
+
+export const api = {
+  get: <T>(p: string) => request<T>("GET", p),
+  post: <T>(p: string, b: unknown = {}) => request<T>("POST", p, b),
+  put: <T>(p: string, b: unknown) => request<T>("PUT", p, b),
+  patch: <T>(p: string, b: unknown) => request<T>("PATCH", p, b),
+  del: <T>(p: string) => request<T>("DELETE", p),
+};
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: "superadmin" | "admin";
+  status: "active" | "suspended";
+  created_at: number;
+  last_login_at: number | null;
+}
+
+export interface Product {
+  id: string;
+  name_fr: string;
+  name_ar: string;
+  description_fr: string;
+  description_ar: string;
+  price: number;
+  old_price: number | null;
+  condition: "new" | "used";
+  grade: "like_new" | "very_good" | "good" | null;
+  category: "women" | "men" | "kids" | "accessories";
+  kind: string;
+  sizes: string[];
+  stock: number;
+  image_url: string | null;
+  palette: string;
+  brand: string;
+  active?: boolean;
+  created_at: number;
+}
+
+export interface Order {
+  id: string;
+  number: string;
+  customer: { name: string; phone: string; city: string; address: string };
+  items: { product_id: string; name_fr: string; name_ar: string; size: string; qty: number; unit_price: number }[];
+  total: number;
+  status: string;
+  created_at: number;
+}

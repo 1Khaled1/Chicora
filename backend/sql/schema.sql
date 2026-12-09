@@ -1,0 +1,65 @@
+-- Chicora — MariaDB schema for Phase 2 (OVH VPS). NOT USED YET.
+-- Mirrors the JSON collections in backend/app/storage/json_store.py one-to-one.
+CREATE DATABASE IF NOT EXISTS chicora CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE chicora;
+
+CREATE TABLE users (
+  id               CHAR(16)     PRIMARY KEY,
+  email            VARCHAR(254) NOT NULL UNIQUE,
+  name             VARCHAR(80)  NOT NULL,
+  role             ENUM('superadmin','admin') NOT NULL DEFAULT 'admin',
+  status           ENUM('active','suspended') NOT NULL DEFAULT 'active',
+  password_hash    VARCHAR(255) NOT NULL,
+  session_version  CHAR(8)      NOT NULL,
+  created_by       CHAR(16)     NULL,
+  created_at       INT UNSIGNED NOT NULL,
+  last_login_at    INT UNSIGNED NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE reset_tokens (
+  id          CHAR(16)     PRIMARY KEY,
+  user_id     CHAR(16)     NOT NULL,
+  token_hash  CHAR(64)     NOT NULL UNIQUE,
+  expires_at  INT UNSIGNED NOT NULL,
+  used        BOOLEAN      NOT NULL DEFAULT FALSE,
+  created_by  CHAR(16)     NULL,
+  created_at  INT UNSIGNED NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE products (
+  id              CHAR(16)      PRIMARY KEY,
+  name_fr         VARCHAR(120)  NOT NULL,
+  name_ar         VARCHAR(120)  NOT NULL,
+  description_fr  TEXT,
+  description_ar  TEXT,
+  brand           VARCHAR(60),
+  price           DECIMAL(10,3) NOT NULL,
+  old_price       DECIMAL(10,3) NULL,
+  `condition`     ENUM('new','used') NOT NULL,
+  grade           ENUM('like_new','very_good','good') NULL,
+  category        ENUM('women','men','kids','accessories') NOT NULL,
+  kind            VARCHAR(20)   NOT NULL,
+  palette         VARCHAR(20)   NOT NULL DEFAULT 'rose',
+  sizes           JSON          NOT NULL,
+  stock           INT UNSIGNED  NOT NULL DEFAULT 0,
+  image_url       VARCHAR(500)  NULL,
+  active          BOOLEAN       NOT NULL DEFAULT TRUE,
+  created_by      CHAR(16)      NULL,
+  created_at      INT UNSIGNED  NOT NULL,
+  updated_at      INT UNSIGNED  NULL,
+  INDEX idx_catalog (active, `condition`, category)
+) ENGINE=InnoDB;
+
+CREATE TABLE orders (
+  id          CHAR(16)      PRIMARY KEY,
+  number      VARCHAR(16)   NOT NULL UNIQUE,
+  customer    JSON          NOT NULL,
+  items       JSON          NOT NULL,
+  total       DECIMAL(10,3) NOT NULL,
+  payment     VARCHAR(30)   NOT NULL DEFAULT 'cash_on_delivery',
+  status      ENUM('pending','confirmed','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending',
+  created_at  INT UNSIGNED  NOT NULL,
+  updated_at  INT UNSIGNED  NULL,
+  INDEX idx_status (status, created_at)
+) ENGINE=InnoDB;

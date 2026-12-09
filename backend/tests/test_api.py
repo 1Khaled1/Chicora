@@ -1,0 +1,126 @@
+import pytest
+
+from app import create_app
+from app.security import throttle
+
+H = {"X-Chicora": "1"}
+ADMIN = ("boss@chicora.tn", "SuperSecret123")
+
+
+@pytest.fixture()
+def app(tmp_path):
+    throttle._fails.clear()
+    return create_app({
+        "DATA_DIR": tmp_path, "TESTING": True, "SESSION_COOKIE_SECURE": False,
+        "BOOTSTRAP_ADMIN_EMAIL": ADMIN[0], "BOOTSTRAP_ADMIN_PASSWORD": ADMIN[1],
+    })
+
+
+@pytest.fixture()
+def client(app):
+    return app.test_client()
+
+
+def login(c, email=ADMIN[0], pw=ADMIN[1]):
+    return c.post("/api/auth/login", json={"email": email, "password": pw}, headers=H)
+
+
+def test_health_and_catalogue(client):
+    assert client.get("/api/health").json["status"] == "ok"
+    products = client.get("/api/products").json["products"]
+    assert len(products) == 10
+    used = client.get("/api/products?condition=used").json["products"]
+    assert used and all(p["condition"] == "used" for p in used)
+
+
+def test_csrf_header_required(client):
+    r = client.post("/api/auth/login", json={"email": ADMIN[0], "password": ADMIN[1]})
+    assert r.status_code == 403
+
+
+def test_login_logout(client):
+    assert login(client, pw="wrong-password1").status_code == 401
+    r = login(client)
+    assert r.status_code == 200 and r.json["user"]["role"] == "superadmin"
+    assert "password_hash" not in r.json["user"]
+    assert client.get("/api/auth/me").json["user"]["email"] == ADMIN[0]
+    client.post("/api/auth/logout", headers=H)
+    assert client.get("/api/auth/me").json["user"] is None
+
+
+def test_login_throttle(client):
+    for _ in range(5):
+        login(client, pw="nope-nope-1")
+    assert login(client).status_code == 429
+
+
+def test_admin_lifecycle(app, client):
+    login(client)
+    r = client.post("/api/admins", json={"email": "Ana@Chicora.tn", "name": "Ana",
+                                         "password": "weak"}, headers=H)
+    assert r.json["error"] == "password_too_short"
+    r = client.post("/api/admins", json={"email": "ana@chicora.tn", "name": "Ana",
+                                         "password": "AnaPassword1"}, headers=H)
+    assert r.status_code == 201
+    aid = r.json["admin"]["id"]
+
+    other = app.test_client()
+    assert login(other, "ana@chicora.tn", "AnaPassword1").status_code == 200
+    # plain admin cannot manage admins
+    assert other.get("/api/admins").status_code == 403
+
+    # suspend kills the live session and blocks login
+    assert client.post(f"/api/admins/{aid}/suspend", headers=H).json["admin"]["status"] == "suspended"
+    assert other.get("/api/auth/me").json["user"] is None
+    assert login(other, "ana@chicora.tn", "AnaPassword1").json["error"] == "account_suspended"
+    client.post(f"/api/admins/{aid}/activate", headers=H)
+
+    # reset link flow
+    path = client.post(f"/api/admins/{aid}/reset-password", headers=H).json["reset_path"]
+    token = path.split("token=")[1]
+    assert client.get(f"/api/auth/reset-password/check?token={token}").json["email"] == "ana@chicora.tn"
+    assert other.post("/api/auth/reset-password", json={"token": token, "password": "NewPassw0rd99"},
+                      headers=H).status_code == 200
+    # token is single-use
+    assert other.post("/api/auth/reset-password", json={"token": token, "password": "NewPassw0rd99"},
+                      headers=H).status_code == 400
+    assert login(other, "ana@chicora.tn", "NewPassw0rd99").status_code == 200
+
+
+def test_cannot_suspend_self(client):
+    me = login(client).json["user"]
+    assert client.post(f"/api/admins/{me['id']}/suspend", headers=H).status_code == 400
+
+
+def test_product_crud_and_order(client):
+    assert client.post("/api/admin/products", json={}, headers=H).status_code == 401
+    login(client)
+    body = {"name_fr": "Pull", "name_ar": "كنزة", "price": 50, "stock": 2, "condition": "used",
+            "grade": "good", "category": "men", "kind": "hoodie", "sizes": "M, L"}
+    r = client.post("/api/admin/products", json=body, headers=H)
+    assert r.status_code == 201
+    pid = r.json["product"]["id"]
+    assert r.json["product"]["sizes"] == ["M", "L"]
+
+    anon = client.application.test_client()
+    order = {"customer": {"name": "Sami", "phone": "+216 22 333 444", "city": "Tunis",
+                          "address": "Rue 1"},
+             "items": [{"product_id": pid, "size": "M", "qty": 2, "price": 0.01}]}
+    r = anon.post("/api/orders", json=order, headers=H)
+    assert r.status_code == 201 and r.json["order"]["total"] == 100.0  # client price ignored
+    assert anon.post("/api/orders", json=order, headers=H).json["error"] == "out_of_stock"
+    assert client.get("/api/admin/stats").json["orders"] == 1
+    assert client.delete(f"/api/admin/products/{pid}", headers=H).status_code == 200
+
+
+def test_spa_fallback_and_headers(client):
+    r = client.get("/api/nope")
+    assert r.status_code == 404 and r.json["error"] == "not_found"
+    r = client.get("/api/health")
+    assert r.headers["X-Frame-Options"] == "DENY"
+    assert "default-src 'self'" in r.headers["Content-Security-Policy"]
+
+
+def test_root_serves_spa_or_build_hint(client):
+    assert client.get("/").status_code in (200, 503)
+    assert client.get("/admin/whatever").status_code in (200, 503)
