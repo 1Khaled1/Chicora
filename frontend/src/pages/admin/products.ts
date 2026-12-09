@@ -8,7 +8,7 @@ import { garment, PALETTES } from "../../ui/garment";
 import { icon } from "../../ui/icons";
 import { attachCombobox } from "../../ui/combobox";
 import { toast } from "../../ui/toast";
-import { CATS_BY_DEPT, CLOTHING_SIZES, type Dept, ILLUSTRATIONS_BY_DEPT, SHOE_SIZES } from "../../catalog-meta";
+import { CATS_BY_DEPT, CLOTHING_SIZES, type Dept, ILLUSTRATIONS_BY_DEPT, NEW_ONLY, SHOE_SIZES } from "../../catalog-meta";
 import { visual } from "../shop/common";
 import { adminShell, boHead } from "./shell";
 
@@ -16,6 +16,7 @@ const GRADES = ["like_new", "very_good", "good"];
 
 export const fashionAdminPage = (ctx: Ctx) => productsAdminPage(ctx, "fashion");
 export const appliancesAdminPage = (ctx: Ctx) => productsAdminPage(ctx, "appliances");
+export const accessoriesAdminPage = (ctx: Ctx) => productsAdminPage(ctx, "accessories");
 
 const usedLabel = (dept: Dept) => (dept === "appliances" ? "cond.used_appliance" : "cond.used");
 
@@ -82,7 +83,9 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
     api.get<{ brands: Brand[] }>(`/admin/brands?department=${dept}`),
   ]);
   const typeName = (ty: ProductType) => loc(ty, "name");
-  const fashion = dept === "fashion";
+  const newOnly = NEW_ONLY.includes(dept);
+  const hasSizes = dept !== "appliances"; // clothes and accessories (belts, caps, rings…)
+  const hasWarranty = dept !== "fashion"; // appliances and accessories (watches…)
   const dlg = $<HTMLDialogElement>("#pdlg", ctx.view)!;
   const sel = (name: string, values: string[], current: string | null | undefined, label: (v: string) => string, allowEmpty = false) =>
     html`<select name="${name}">${allowEmpty ? html`<option value="">—</option>` : ""}${values.map(
@@ -109,8 +112,10 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
       <label class="span2">${t("bo.desc_ar")}<textarea name="description_ar" rows="2" maxlength="2000" dir="rtl">${p?.description_ar ?? ""}</textarea></label>
       <label>${t("bo.price")}<input name="price" type="number" min="0.1" step="0.001" required value="${p?.price ?? ""}" dir="ltr" /></label>
       <label>${t("bo.old_price")}<input name="old_price" type="number" min="0" step="0.001" value="${p?.old_price ?? ""}" dir="ltr" /></label>
-      <label>${t("bo.condition")}${sel("condition", ["new", "used"], p?.condition ?? "new", (v) => t((v === "used" ? usedLabel(dept) : "cond.new") as Key))}</label>
-      <label>${t("bo.grade")}${sel("grade", GRADES, p?.grade, (v) => t(`grade.${v}` as Key), true)}</label>
+      ${newOnly
+        ? html`<p class="note glass span2">${icon("sparkle")} ${t("bo.new_only")}<input type="hidden" name="condition" value="new" /></p>`
+        : html`<label>${t("bo.condition")}${sel("condition", ["new", "used"], p?.condition ?? "new", (v) => t((v === "used" ? usedLabel(dept) : "cond.new") as Key))}</label>
+      <label>${t("bo.grade")}${sel("grade", GRADES, p?.grade, (v) => t(`grade.${v}` as Key), true)}</label>`}
       <label>${t("bo.category")}${sel("category", CATS, p?.category ?? CATS[0], (v) => t(`cat.${v}` as Key))}</label>
       <div class="kind-field">
         <label for="pkind">${t("bo.kind")}</label>
@@ -139,8 +144,8 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
       <label>${t("bo.stock")}<input name="stock" type="number" min="0" step="1" value="${p?.stock ?? 1}" dir="ltr" /></label>
       <label>${t("bo.brand")}<input name="brand" id="pbrand" maxlength="60" value="${p?.brand ?? ""}" />
         <span class="hint">${t("bo.brand_hint")}</span></label>
-      ${fashion ? "" : html`<label>${t("bo.warranty")}<input name="warranty_months" type="number" min="0" max="120" step="1" value="${p?.warranty_months ?? ""}" dir="ltr" /></label>`}
-      ${fashion ? html`<fieldset class="size-picker span2">
+      ${!hasWarranty ? "" : html`<label>${t("bo.warranty")}<input name="warranty_months" type="number" min="0" max="120" step="1" value="${p?.warranty_months ?? ""}" dir="ltr" /></label>`}
+      ${hasSizes ? html`<fieldset class="size-picker span2">
         <legend id="psizes-legend"></legend>
         <div class="size-tools" id="psizes-tools">
           <button type="button" class="btn sm ghost" id="psizes-all">${t("bo.select_all")}</button>
@@ -164,7 +169,7 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
           <fieldset class="swatches" id="pswatches"><legend>${t("bo.palette")}</legend>
             ${Object.entries(PALETTES).map(
               ([name, [a, b]]) => html`<label class="swatch" title="${name}" style="--a:${a};--b:${b}">
-                <input type="radio" name="palette" value="${name}" ${name === (p?.palette ?? (fashion ? "rose" : "steel")) ? html`checked` : ""} /><span class="sr-only">${name}</span></label>`,
+                <input type="radio" name="palette" value="${name}" ${name === (p?.palette ?? { fashion: "rose", appliances: "steel", accessories: "sand" }[dept]) ? html`checked` : ""} /><span class="sr-only">${name}</span></label>`,
             )}
           </fieldset>
         </div>

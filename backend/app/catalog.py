@@ -13,10 +13,12 @@ bp = Blueprint("catalog", __name__, url_prefix="/api")
 
 CONDITIONS = ("new", "used")
 # Two departments (rayons), each with its own categories and illustration types.
-DEPARTMENTS = ("fashion", "appliances")
+DEPARTMENTS = ("fashion", "appliances", "accessories")
+NEW_ONLY = ("accessories",)  # departments that sell new items only
 CATEGORIES_BY_DEPT = {
-    "fashion": ("women", "men", "kids", "accessories"),
+    "fashion": ("women", "men", "kids"),
     "appliances": ("kitchen", "laundry", "climate", "small"),
+    "accessories": ("women", "men", "kids", "unisex"),
 }
 # Product types (the `kind` field) are managed in the backoffice: see taxonomy.py.
 CATEGORIES = tuple(c for cs in CATEGORIES_BY_DEPT.values() for c in cs)
@@ -135,6 +137,10 @@ def _clean_product(body: dict, partial: bool = False, existing: dict | None = No
     dept = body.get("department") or (_dept(existing) if existing else "fashion")
     if dept not in DEPARTMENTS:
         raise ValueError("invalid_department")
+    if dept in NEW_ONLY:
+        if body.get("condition") not in (None, "", "new"):
+            raise ValueError("new_only")
+        body = {**body, "condition": "new", "grade": None}  # always new, never graded
     if "department" in body or not partial:
         out["department"] = dept
     if existing and dept != _dept(existing) and not ("category" in body and "kind" in body):
@@ -204,6 +210,7 @@ def _clean_product(body: dict, partial: bool = False, existing: dict | None = No
         out["sizes"] = clean[:40]  # shoes alone go from 20 to 48 (29 sizes)
     if dept == "appliances":
         out["sizes"] = []  # no sizes for appliances
+
     if "warranty_months" in body or not partial:
         w = body.get("warranty_months")
         if w in (None, ""):
@@ -312,4 +319,5 @@ def admin_stats():
         "admins": len(s.all("users")),
         "fashion": sum(1 for p in products if _dept(p) == "fashion"),
         "appliances": sum(1 for p in products if _dept(p) == "appliances"),
+        "accessories": sum(1 for p in products if _dept(p) == "accessories"),
     })

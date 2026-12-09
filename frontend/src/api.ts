@@ -54,7 +54,7 @@ export interface Product {
   old_price: number | null;
   condition: "new" | "used";
   grade: "like_new" | "very_good" | "good" | null;
-  department: "fashion" | "appliances";
+  department: "fashion" | "appliances" | "accessories";
   category: string;
   warranty_months: number | null;
   kind: string;
@@ -72,7 +72,7 @@ export interface Product {
 
 export interface ProductType {
   key: string;
-  department: "fashion" | "appliances";
+  department: "fashion" | "appliances" | "accessories";
   name_fr: string;
   name_ar: string;
   illustration: string;
@@ -83,7 +83,7 @@ export interface ProductType {
 export interface Brand {
   id: string;
   name: string;
-  department: "fashion" | "appliances";
+  department: "fashion" | "appliances" | "accessories";
 }
 
 export interface Order {

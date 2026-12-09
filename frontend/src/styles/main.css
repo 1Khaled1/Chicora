@@ -1919,3 +1919,36 @@ body.in-admin #footer {
   font-style: italic;
   cursor: default;
 }
+.depts {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 1100px) {
+  .depts {
+    grid-template-columns: 1fr;
+  }
+}
+.seg[hidden] {
+  display: none;
+}
+
+/* six nav links since Accessoires: keep them on one line */
+.top-nav a {
+  white-space: nowrap;
+}
+@media (max-width: 1240px) {
+  .brand-text small {
+    display: none;
+  }
+}
+@media (max-width: 1060px) {
+  .top-nav,
+  .hide-sm {
+    display: none;
+  }
+  .hamburger {
+    display: inline-grid;
+  }
+  .header-actions {
+    margin-inline-start: auto;
+  }
+}

@@ -30,7 +30,7 @@ CREATE TABLE reset_tokens (
 CREATE TABLE types (
   id            VARCHAR(16)  PRIMARY KEY,
   `key`         VARCHAR(16)  NOT NULL UNIQUE,   -- products.kind points here
-  department    ENUM('fashion','appliances') NOT NULL,
+  department    ENUM('fashion','appliances','accessories') NOT NULL,
   name_fr       VARCHAR(60)  NOT NULL,
   name_ar       VARCHAR(60)  NOT NULL,
   illustration  VARCHAR(20)  NOT NULL,          -- one of the built-in SVG drawings
@@ -42,7 +42,7 @@ CREATE TABLE types (
 CREATE TABLE brands (
   id          CHAR(16)     PRIMARY KEY,
   name        VARCHAR(60)  NOT NULL,
-  department  ENUM('fashion','appliances') NOT NULL,
+  department  ENUM('fashion','appliances','accessories') NOT NULL,
   created_at  INT UNSIGNED NOT NULL,
   UNIQUE KEY uq_brand (department, name)
 ) ENGINE=InnoDB;
@@ -58,8 +58,8 @@ CREATE TABLE products (
   old_price       DECIMAL(10,3) NULL,
   `condition`     ENUM('new','used') NOT NULL,
   grade           ENUM('like_new','very_good','good') NULL,
-  department      ENUM('fashion','appliances') NOT NULL DEFAULT 'fashion',
-  category        VARCHAR(20)   NOT NULL,  -- fashion: women/men/kids/accessories · appliances: kitchen/laundry/climate/small
+  department      ENUM('fashion','appliances','accessories') NOT NULL DEFAULT 'fashion',
+  category        VARCHAR(20)   NOT NULL,  -- fashion: women/men/kids · appliances: kitchen/laundry/climate/small · accessories: women/men/kids/unisex
   kind            VARCHAR(16)   NOT NULL,  -- types.key
   palette         VARCHAR(20)   NOT NULL DEFAULT 'rose',
   sizes           JSON          NOT NULL,

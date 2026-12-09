@@ -8,6 +8,7 @@ const links = () => [
   { href: "#/", label: t("nav.home"), ic: "home" },
   { href: "#/shop?department=fashion", label: t("nav.fashion"), ic: "hanger" },
   { href: "#/shop?department=appliances", label: t("nav.appliances"), ic: "washer" },
+  { href: "#/shop?department=accessories", label: t("nav.accessories"), ic: "watch" },
   { href: "#/shop?condition=new", label: t("nav.new"), ic: "sparkle" },
   { href: "#/shop?condition=used", label: t("nav.used"), ic: "recycle" },
 ];

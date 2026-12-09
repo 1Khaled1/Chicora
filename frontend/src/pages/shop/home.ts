@@ -34,6 +34,7 @@ export async function homePage({ view }: Ctx) {
           ${[
             ["fashion", "hanger", "dress", "rose", "home.dept_fashion_d"],
             ["appliances", "washer", "washer", "steel", "home.dept_appliances_d"],
+            ["accessories", "watch", "watch", "sand", "home.dept_accessories_d"],
           ].map(
             ([d, ic, kind, pal, desc]) => html`<a class="dept-card glass" href="#/shop?department=${d}">
               <div class="dept-text">

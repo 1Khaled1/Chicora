@@ -28,7 +28,7 @@ def login(c, email=ADMIN[0], pw=ADMIN[1]):
 def test_health_and_catalogue(client):
     assert client.get("/api/health").json["status"] == "ok"
     products = client.get("/api/products").json["products"]
-    assert len(products) == 17  # 10 clothes + 7 appliances
+    assert len(products) == 21  # 8 clothes + 7 appliances + 6 accessories
     used = client.get("/api/products?condition=used").json["products"]
     assert used and all(p["condition"] == "used" for p in used)
 
@@ -179,7 +179,7 @@ def test_shoe_sizes_kept_in_full(client):
 def test_appliances_department(client):
     all_ = client.get("/api/products").json["products"]
     apps = client.get("/api/products?department=appliances").json["products"]
-    assert len(all_) == 17 and len(apps) == 7
+    assert len(all_) == 21 and len(apps) == 7
     assert all(p["department"] == "appliances" and p["sizes"] == [] for p in apps)
     assert client.get("/api/products?department=appliances&category=laundry").json["products"]
 
@@ -202,7 +202,7 @@ def test_appliances_department(client):
     admin_list = client.get("/api/admin/products?department=fashion").json["products"]
     assert admin_list and all(x["department"] == "fashion" for x in admin_list)
     stats = client.get("/api/admin/stats").json
-    assert stats["appliances"] == 8 and stats["fashion"] == 10
+    assert stats["appliances"] == 8 and stats["fashion"] == 8 and stats["accessories"] == 6
 
 
 def test_custom_types_and_brands(client):
@@ -244,3 +244,22 @@ def test_custom_types_and_brands(client):
     client.post("/api/auth/logout", headers=H)
     assert client.post("/api/admin/types", json=new, headers=H).status_code == 401
     assert client.get("/api/admin/brands").status_code == 401
+
+
+def test_accessories_new_only(client):
+    acc = client.get("/api/products?department=accessories").json["products"]
+    assert len(acc) == 6 and all(p["condition"] == "new" for p in acc)
+    login(client)
+    body = {"department": "accessories", "name_fr": "Montre", "name_ar": "ساعة", "price": 99,
+            "stock": 2, "category": "unisex", "kind": "watch", "brand": "Swatch"}
+    r = client.post("/api/admin/products", json={**body, "condition": "used", "grade": "good"}, headers=H)
+    assert r.json["error"] == "new_only"
+    p = client.post("/api/admin/products", json=body, headers=H).json["product"]
+    assert p["condition"] == "new" and p["grade"] is None
+    assert client.put(f"/api/admin/products/{p['id']}", json={"condition": "used"},
+                      headers=H).json["error"] == "new_only"
+    # bags moved from clothes to accessories
+    assert client.post("/api/admin/products", json={**body, "department": "fashion", "category": "women",
+                       "kind": "bag", "condition": "new"}, headers=H).json["error"] == "invalid_kind"
+    brands = [b["name"] for b in client.get("/api/admin/brands?department=accessories").json["brands"]]
+    assert "Ray-Ban" in brands and "Pandora" in brands

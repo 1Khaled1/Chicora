@@ -17,10 +17,18 @@ DEMO_PRODUCTS = [
     ("Sweat à capuche oversize", "هودي واسع", "hoodie", "women", "used", "like_new", 48.0, 95.0, "plum", ["M"], "Zara"),
     ("Jean droit taille haute", "جينز مستقيم بخصر عالٍ", "jeans", "women", "new", None, 89.0, None, "ink", ["36", "38", "40"], "Chicora"),
     ("Chemise à rayures", "قميص مخطط", "shirt", "men", "used", "good", 29.0, 70.0, "sky", ["L"], "Mango"),
-    ("Sac cabas en cuir", "حقيبة جلدية", "bag", "accessories", "used", "very_good", 85.0, 220.0, "sand", [], "Vintage"),
     ("Baskets en toile", "حذاء رياضي قماشي", "shoes", "kids", "new", None, 59.0, None, "olive", ["30", "32", "34"], "Chicora"),
-    ("Foulard en soie", "وشاح حريري", "scarf", "accessories", "new", None, 45.0, None, "rose", [], "Chicora"),
     ("Doudoune légère enfant", "سترة منفوخة للأطفال", "jacket", "kids", "used", "like_new", 42.0, 110.0, "olive", ["6A", "8A"], "Kiabi"),
+]
+
+DEMO_ACCESSORIES = [
+    # name_fr, name_ar, kind, category, price, palette, brand, warranty (new items only)
+    ("Sac cabas en cuir", "حقيبة جلدية", "bag", "women", 185.0, "sand", "Chicora", None),
+    ("Foulard en soie", "وشاح حريري", "scarf", "women", 45.0, "rose", "Chicora", None),
+    ("Montre classique acier", "ساعة كلاسيكية فولاذية", "watch", "men", 249.0, "steel", "Casio", 24),
+    ("Lunettes de soleil aviateur", "نظارات شمسية طيار", "sunglasses", "unisex", 129.0, "ink", "Police", 12),
+    ("Ceinture cuir réversible", "حزام جلد بوجهين", "belt", "men", 59.0, "sand", "Chicora", None),
+    ("Casquette brodée", "قبعة مطرزة", "cap", "kids", 29.0, "sky", "New Era", None),
 ]
 
 DEMO_APPLIANCES = [
@@ -66,6 +74,16 @@ def seed(store, config) -> None:
                     if cond == "used" else "قطعة جديدة من مجموعة شيكورا."),
                 "image_url": None, "active": True, "created_at": t - i * 3600, "created_by": None,
                 "department": "fashion", "warranty_months": None,
+            })
+        for i, (nfr, nar, kind, cat, price, pal, brand, warranty) in enumerate(DEMO_ACCESSORIES):
+            store.insert("products", {
+                "id": new_id(), "name_fr": nfr, "name_ar": nar, "kind": kind, "category": cat,
+                "condition": "new", "grade": None, "price": price, "old_price": None,
+                "palette": pal, "sizes": [], "brand": brand, "department": "accessories",
+                "warranty_months": warranty, "stock": 6,
+                "description_fr": "Accessoire neuf de la sélection Chicora.",
+                "description_ar": "إكسسوار جديد من تشكيلة شيكورا.",
+                "image_url": None, "active": True, "created_at": t - (i * 3600 + 900), "created_by": None,
             })
         for i, (nfr, nar, kind, cat, cond, grade, price, old, pal, brand, warranty) in enumerate(DEMO_APPLIANCES):
             store.insert("products", {

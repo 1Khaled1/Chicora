@@ -15,7 +15,7 @@ from .security import error, login_required, new_id, now
 
 bp = Blueprint("taxonomy", __name__, url_prefix="/api")
 
-DEPARTMENTS = ("fashion", "appliances")
+DEPARTMENTS = ("fashion", "appliances", "accessories")
 
 # key: (department, name_fr, name_ar). The key doubles as the name of its SVG drawing.
 BUILTIN_TYPES = {
@@ -25,9 +25,7 @@ BUILTIN_TYPES = {
     "jacket": ("fashion", "Veste", "جاكيت"),
     "jeans": ("fashion", "Jean", "جينز"),
     "hoodie": ("fashion", "Sweat", "هودي"),
-    "bag": ("fashion", "Sac", "حقيبة"),
     "shoes": ("fashion", "Chaussures", "حذاء"),
-    "scarf": ("fashion", "Foulard", "وشاح"),
     "fridge": ("appliances", "Réfrigérateur", "ثلاجة"),
     "washer": ("appliances", "Lave-linge", "غسالة"),
     "dishwasher": ("appliances", "Lave-vaisselle", "غسالة صحون"),
@@ -37,6 +35,14 @@ BUILTIN_TYPES = {
     "vacuum": ("appliances", "Aspirateur", "مكنسة كهربائية"),
     "blender": ("appliances", "Mixeur / blender", "خلاط"),
     "other": ("appliances", "Autre appareil", "جهاز آخر"),
+    "bag": ("accessories", "Sac", "حقيبة"),
+    "wallet": ("accessories", "Portefeuille", "محفظة"),
+    "belt": ("accessories", "Ceinture", "حزام"),
+    "watch": ("accessories", "Montre", "ساعة"),
+    "sunglasses": ("accessories", "Lunettes de soleil", "نظارات شمسية"),
+    "jewelry": ("accessories", "Bijou", "مجوهرات"),
+    "cap": ("accessories", "Casquette / chapeau", "قبعة"),
+    "scarf": ("accessories", "Foulard / écharpe", "وشاح"),
 }
 ILLUSTRATIONS = tuple(BUILTIN_TYPES)
 
@@ -52,6 +58,14 @@ BUILTIN_BRANDS = {
         "Louis Vuitton", "Gucci", "Prada", "Hermès", "Yves Saint Laurent", "Balenciaga",
         "Givenchy", "Versace", "Dolce & Gabbana", "Burberry", "Fendi", "Valentino", "Kenzo",
         "Moncler", "Michael Kors", "Coach", "Longchamp",
+    ],
+    "accessories": [
+        "Chicora", "Ray-Ban", "Oakley", "Persol", "Police", "Carrera", "Casio", "Swatch", "Fossil",
+        "Tissot", "Seiko", "Citizen", "Daniel Wellington", "Rolex", "Omega", "Cartier", "Pandora",
+        "Swarovski", "Tiffany & Co.", "Michael Kors", "Guess", "Longchamp", "Louis Vuitton",
+        "Gucci", "Chanel", "Hermès", "Prada", "Dior", "Coach", "Kate Spade", "Furla", "Lacoste",
+        "Tommy Hilfiger", "Calvin Klein", "Hugo Boss", "Fjällräven", "Eastpak", "Herschel",
+        "Samsonite", "New Era", "Nike", "Adidas", "Puma", "Zara", "Mango", "Parfois", "Aldo",
     ],
     "appliances": [
         "Samsung", "LG", "Bosch", "Siemens", "Whirlpool", "Beko", "Arçelik", "Electrolux", "AEG",

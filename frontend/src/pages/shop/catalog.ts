@@ -4,7 +4,7 @@ import type { Key } from "../../i18n/fr";
 import { $, html, mount } from "../../lib/html";
 import type { Ctx } from "../../router";
 import { icon } from "../../ui/icons";
-import { CATS_BY_DEPT, DEPTS, isDept } from "../../catalog-meta";
+import { CATS_BY_DEPT, DEPTS, isDept, NEW_ONLY } from "../../catalog-meta";
 import { productCard } from "./common";
 
 export async function catalogPage({ view, query }: Ctx) {
@@ -35,7 +35,7 @@ export async function catalogPage({ view, query }: Ctx) {
               ${d ? t(`dept.${d}` as Key) : t("shop.all")}</a>`,
           )}
         </div>
-        <div class="seg" role="group" aria-label="${t("bo.condition")}">
+        <div class="seg" role="group" aria-label="${t("bo.condition")}" ${department && NEW_ONLY.includes(department) ? html`hidden` : ""}>
           ${["", "new", "used"].map(
             (c) => html`<a class="seg-btn ${c === condition ? "on" : ""}" href="${link({ condition: c })}" aria-pressed="${c === condition}">
               ${c ? t((c === "used" && department === "appliances" ? "cond.used_appliance" : `cond.${c}`) as Key) : t("shop.all")}</a>`,

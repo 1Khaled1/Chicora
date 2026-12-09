@@ -47,7 +47,7 @@ export async function taxonomyPage(ctx: Ctx) {
       <ul class="type-list">
         ${types.map(
           (ty) => html`<li class="type-item">
-            <span class="type-illu">${garment(ty.illustration, dept === "fashion" ? "rose" : "steel", "")}</span>
+            <span class="type-illu">${garment(ty.illustration, { fashion: "rose", appliances: "steel", accessories: "sand" }[dept], "")}</span>
             <span class="type-names"><b>${ty.name_fr}</b><span dir="rtl">${ty.name_ar}</span>
               <span class="type-meta">${ty.builtin ? html`<span class="pill">${t("bo.builtin")}</span>` : ""}
                 <small class="muted">${t("bo.products_count", { n: ty.products ?? 0 })}</small></span></span>
