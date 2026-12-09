@@ -165,3 +165,12 @@ def test_upload_too_large(client):
     r = client.post("/api/admin/uploads", data={"file": (io.BytesIO(big), "b.png")},
                     headers=H, content_type="multipart/form-data")
     assert r.status_code == 413
+
+
+def test_shoe_sizes_kept_in_full(client):
+    login(client)
+    shoes = [str(n) for n in range(20, 49)]
+    body = {"name_fr": "Baskets", "name_ar": "حذاء", "price": 60, "stock": 3, "condition": "new",
+            "category": "kids", "kind": "shoes", "sizes": shoes + ["20", " "]}
+    r = client.post("/api/admin/products", json=body, headers=H)
+    assert r.status_code == 201 and r.json["product"]["sizes"] == shoes  # 29 sizes, no dupes/blanks

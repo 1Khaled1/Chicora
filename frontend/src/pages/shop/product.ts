@@ -31,7 +31,7 @@ export async function productPage({ view, params }: Ctx) {
         <div class="pd-price">${priceBlock(p)}</div>
         <p>${loc(p, "description")}</p>
         ${p.sizes.length
-          ? html`<fieldset class="sizes"><legend>${t("product.size")}</legend>
+          ? html`<fieldset class="sizes"><legend>${t(p.kind === "shoes" ? "product.shoe_size" : "product.size")}</legend>
               ${p.sizes.map((s) => html`<button type="button" class="size ${s === size ? "on" : ""}" aria-pressed="${s === size}" data-size="${s}">${s}</button>`)}
             </fieldset>`
           : ""}

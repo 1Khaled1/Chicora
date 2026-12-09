@@ -169,7 +169,11 @@ def _clean_product(body: dict, partial: bool = False):
             sizes = [s for s in re.split(r"[,\s]+", sizes) if s]
         if not isinstance(sizes, list):
             raise ValueError("invalid_sizes")
-        out["sizes"] = [str(s).strip()[:10] for s in sizes][:15]
+        clean = []
+        for s in (str(s).strip()[:10] for s in sizes):
+            if s and s not in clean:
+                clean.append(s)
+        out["sizes"] = clean[:40]  # shoes alone go from 20 to 48 (29 sizes)
     if "image_url" in body or not partial:
         url = str(body.get("image_url", "") or "").strip()
         if url and not (URL_RE.match(url) or LOCAL_URL_RE.match(url)):

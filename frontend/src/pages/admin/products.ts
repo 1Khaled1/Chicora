@@ -13,6 +13,8 @@ import { adminShell, boHead } from "./shell";
 const KINDS = ["tshirt", "shirt", "dress", "jacket", "jeans", "hoodie", "bag", "shoes", "scarf"];
 const CATS = ["women", "men", "kids", "accessories"];
 const GRADES = ["like_new", "very_good", "good"];
+export const CLOTHING_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
+export const SHOE_SIZES = Array.from({ length: 29 }, (_, i) => String(20 + i)); // EU 20 (baby) → 48
 
 export async function productsAdminPage(ctx: Ctx) {
   const main = await adminShell(ctx.view, "/admin/products");
@@ -79,6 +81,10 @@ function openForm(ctx: Ctx, p: Product | null) {
   // the shop shows the SVG illustration in the chosen colour.
   let uploaded: string | null = p?.image_url?.startsWith("/uploads/") ? p.image_url : null;
   const external = p?.image_url && !uploaded ? p.image_url : "";
+  // Sizes: preset chips for the product type (clothing XS–XXL, shoes EU 20–48) + free extras.
+  const chosen = new Set(p?.sizes ?? []);
+  const ownPresets = p?.kind === "shoes" ? SHOE_SIZES : CLOTHING_SIZES;
+  const extraSizes = (p?.sizes ?? []).filter((x) => !ownPresets.includes(x));
 
   mount(
     dlg,
@@ -97,7 +103,16 @@ function openForm(ctx: Ctx, p: Product | null) {
       <label>${t("bo.kind")}${sel("kind", KINDS, p?.kind ?? "tshirt", (v) => t(`kind.${v}` as Key))}</label>
       <label>${t("bo.stock")}<input name="stock" type="number" min="0" step="1" value="${p?.stock ?? 1}" dir="ltr" /></label>
       <label>${t("bo.brand")}<input name="brand" maxlength="60" value="${p?.brand ?? ""}" /></label>
-      <label>${t("bo.sizes")}<input name="sizes" maxlength="80" value="${p?.sizes.join(", ") ?? ""}" dir="ltr" /></label>
+      <fieldset class="size-picker span2">
+        <legend id="psizes-legend"></legend>
+        <div class="size-tools">
+          <button type="button" class="btn sm ghost" id="psizes-all">${t("bo.select_all")}</button>
+          <button type="button" class="btn sm ghost" id="psizes-none">${t("bo.clear_sizes")}</button>
+          <span class="hint">${t("bo.sizes_hint")}</span>
+        </div>
+        <div class="size-grid" id="psizes" dir="ltr"></div>
+        <label>${t("bo.sizes_extra")}<input id="psizes-extra" maxlength="80" dir="ltr" value="${extraSizes.join(", ")}" /></label>
+      </fieldset>
       <fieldset class="photo-field span2">
         <legend>${t("bo.photo")}</legend>
         <div class="photo-preview" id="ppreview" aria-label="${t("bo.preview")}"></div>
@@ -150,6 +165,35 @@ function openForm(ctx: Ctx, p: Product | null) {
     $("#pswatches", dlg)!.classList.toggle("dim", !!src);
   };
   refresh();
+
+  const sizeGrid = $("#psizes", dlg)!;
+  const presets = () => (String(new FormData(form).get("kind")) === "shoes" ? SHOE_SIZES : CLOTHING_SIZES);
+  const renderSizes = () => {
+    const shoes = presets() === SHOE_SIZES;
+    $("#psizes-legend", dlg)!.textContent = t(shoes ? "bo.shoe_sizes" : "bo.sizes");
+    mount(
+      sizeGrid,
+      html`${presets().map(
+        (v) => html`<label class="size-chip"><input type="checkbox" value="${v}" ${chosen.has(v) ? html`checked` : ""} /><span>${v}</span></label>`,
+      )}`,
+    );
+  };
+  renderSizes();
+  sizeGrid.addEventListener("change", (e) => {
+    const box = e.target as HTMLInputElement;
+    if (box.checked) chosen.add(box.value);
+    else chosen.delete(box.value);
+  });
+  $<HTMLSelectElement>("[name=kind]", dlg)!.addEventListener("change", renderSizes);
+  $("#psizes-all", dlg)!.onclick = () => {
+    presets().forEach((v) => chosen.add(v));
+    renderSizes();
+  };
+  $("#psizes-none", dlg)!.onclick = () => {
+    presets().forEach((v) => chosen.delete(v));
+    renderSizes();
+  };
+
   form.addEventListener("change", (e) => {
     if ((e.target as HTMLElement).id !== "pfile") refresh();
   });
@@ -185,6 +229,8 @@ function openForm(ctx: Ctx, p: Product | null) {
     body.active = fd.has("active");
     body.grade = body.condition === "used" ? body.grade || null : null;
     body.image_url = photo();
+    const extra = $<HTMLInputElement>("#psizes-extra", dlg)!.value.split(/[,\s]+/).filter(Boolean);
+    body.sizes = [...presets().filter((v) => chosen.has(v)), ...extra];
     try {
       if (p) await api.put(`/admin/products/${p.id}`, body);
       else await api.post("/admin/products", body);

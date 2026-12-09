@@ -85,6 +85,7 @@ over. Email delivery is Phase 3.
 - [x] Admin management: create, suspend/reactivate, roles
 - [x] Backoffice: dashboard, products CRUD, orders status
 - [x] Product photos: upload from the backoffice (resized in the browser), or an https link, or an SVG illustration in a chosen colour
+- [x] Size picker: clothing XS · S · M · L · XL · XXL, shoes EU 20 → 48 (baby to adult), plus free sizes (jeans 36, kids 6A)
 - [x] Backend tests (`backend/tests`)
 - [x] Docker image + Render web service
 - [ ] Set a custom domain (optional)
@@ -136,3 +137,5 @@ over. Email delivery is Phase 3.
   beam, cursor spotlight and theme toggle. Logo recoloured to orange.
 - **2026-12-09** — Backoffice product form: photo upload with preview, replace/remove,
   external link kept as an option, colour swatches for the illustration fallback.
+- **2026-12-09** — Size picker in the product form: clothing XS–XXL, shoe sizes 20–48 when
+  the type is *Chaussures*, "other sizes" field kept; shop shows *Pointure* for shoes.
