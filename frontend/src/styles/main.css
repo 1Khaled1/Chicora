@@ -1851,3 +1851,71 @@ body.in-admin #footer {
 .size-grid.is-range .hint {
   grid-column: 1 / -1;
 }
+
+/* ---------- editable combobox (brand field) ---------- */
+.combo {
+  position: relative;
+}
+.combo input {
+  padding-inline-end: 40px;
+}
+.combo-clear {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.combo-clear:hover {
+  background: var(--bg-alt);
+  color: var(--text);
+}
+.combo-clear .i {
+  width: 16px;
+  height: 16px;
+}
+.combo-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  inset-inline: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-hover);
+}
+.combo-list li {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  font-weight: 400;
+  color: var(--text);
+  cursor: pointer;
+}
+.combo-list li:hover,
+.combo-list li.active {
+  background: var(--bg-alt);
+}
+.combo-list li[aria-selected="true"] {
+  background: var(--orange-soft);
+  color: var(--orange-dark);
+  font-weight: 600;
+}
+.combo-list .combo-new {
+  color: var(--muted);
+  font-style: italic;
+  cursor: default;
+}

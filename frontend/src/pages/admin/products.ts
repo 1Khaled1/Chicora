@@ -6,6 +6,7 @@ import { prepareImage } from "../../lib/image";
 import type { Ctx } from "../../router";
 import { garment, PALETTES } from "../../ui/garment";
 import { icon } from "../../ui/icons";
+import { attachCombobox } from "../../ui/combobox";
 import { toast } from "../../ui/toast";
 import { CATS_BY_DEPT, CLOTHING_SIZES, type Dept, ILLUSTRATIONS_BY_DEPT, SHOE_SIZES } from "../../catalog-meta";
 import { visual } from "../shop/common";
@@ -136,9 +137,8 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
         </div>
       </div>
       <label>${t("bo.stock")}<input name="stock" type="number" min="0" step="1" value="${p?.stock ?? 1}" dir="ltr" /></label>
-      <label>${t("bo.brand")}<input name="brand" maxlength="60" list="pbrands" autocomplete="off" value="${p?.brand ?? ""}" />
+      <label>${t("bo.brand")}<input name="brand" id="pbrand" maxlength="60" value="${p?.brand ?? ""}" />
         <span class="hint">${t("bo.brand_hint")}</span></label>
-      <datalist id="pbrands">${brands.map((b) => html`<option value="${b.name}"></option>`)}</datalist>
       ${fashion ? "" : html`<label>${t("bo.warranty")}<input name="warranty_months" type="number" min="0" max="120" step="1" value="${p?.warranty_months ?? ""}" dir="ltr" /></label>`}
       ${fashion ? html`<fieldset class="size-picker span2">
         <legend id="psizes-legend"></legend>
@@ -180,6 +180,7 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
   const form = $<HTMLFormElement>("#pform", dlg)!;
   $("#pclose", dlg)!.onclick = $("#pcancel", dlg)!.onclick = () => dlg.close();
 
+  attachCombobox($<HTMLInputElement>("#pbrand", dlg)!, brands.map((b) => b.name));
   const kindSel = $<HTMLSelectElement>("#pkind", dlg)!;
   const fillKinds = (selected: string) =>
     mount(kindSel, html`${types.map((ty) => html`<option value="${ty.key}" ${ty.key === selected ? html`selected` : ""}>${typeName(ty)}</option>`)}`);

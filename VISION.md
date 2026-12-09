@@ -159,3 +159,7 @@ over. Email delivery is Phase 3.
   pre-filled, new brands added on save). Type labels now come from the API.
 - **2026-12-09** — Shoe sizes chosen with two drop-downs (*De la pointure … à la pointure …*)
   instead of 29 buttons; built-in types keep their natural order (T-shirt first).
+- **2026-12-09** — Fix: a chosen brand could not be changed (the browser `<datalist>` only
+  suggested brands matching the current text). Brand field is now an editable combobox
+  (`ui/combobox.ts`): full list on click, filter while typing, clear button, keyboard
+  navigation, new brands still allowed.
