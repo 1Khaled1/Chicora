@@ -58,6 +58,9 @@ export interface Product {
   category: string;
   warranty_months: number | null;
   kind: string;
+  kind_label_fr: string;
+  kind_label_ar: string;
+  illustration: string;
   sizes: string[];
   stock: number;
   image_url: string | null;
@@ -65,6 +68,22 @@ export interface Product {
   brand: string;
   active?: boolean;
   created_at: number;
+}
+
+export interface ProductType {
+  key: string;
+  department: "fashion" | "appliances";
+  name_fr: string;
+  name_ar: string;
+  illustration: string;
+  builtin: boolean;
+  products?: number;
+}
+
+export interface Brand {
+  id: string;
+  name: string;
+  department: "fashion" | "appliances";
 }
 
 export interface Order {

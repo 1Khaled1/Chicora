@@ -22,6 +22,7 @@ export async function adminShell(view: HTMLElement, active: string, opts: { supe
     ["/admin", "dashboard", t("bo.dashboard")],
     ["/admin/fashion", "hanger", t("dept.fashion")],
     ["/admin/appliances", "washer", t("dept.appliances")],
+    ["/admin/catalog", "tag", t("bo.taxonomy")],
     ["/admin/orders", "receipt", t("bo.orders")],
     ...(user.role === "superadmin" ? ([["/admin/admins", "shield", t("bo.admins")]] as [string, string, string][]) : []),
     ["/admin/account", "key", t("bo.account")],

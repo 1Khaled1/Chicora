@@ -6,6 +6,7 @@ import { adminsPage } from "./pages/admin/admins";
 import { dashboardPage } from "./pages/admin/dashboard";
 import { ordersAdminPage } from "./pages/admin/orders";
 import { appliancesAdminPage, fashionAdminPage } from "./pages/admin/products";
+import { taxonomyPage } from "./pages/admin/taxonomy";
 import { loginPage } from "./pages/auth/login";
 import { resetPage } from "./pages/auth/reset";
 import { cartPage } from "./pages/shop/cart";
@@ -29,6 +30,7 @@ route("/admin", dashboardPage);
 route("/admin/fashion", fashionAdminPage);
 route("/admin/appliances", appliancesAdminPage);
 route("/admin/products", fashionAdminPage); // old link
+route("/admin/catalog", taxonomyPage);
 route("/admin/orders", ordersAdminPage);
 route("/admin/admins", adminsPage);
 route("/admin/account", accountPage);

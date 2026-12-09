@@ -1,5 +1,6 @@
 // Single source of truth for the catalogue structure on the frontend.
-// Must match DEPARTMENTS / CATEGORIES_BY_DEPT / KINDS_BY_DEPT in backend/app/catalog.py.
+// Must match DEPARTMENTS / CATEGORIES_BY_DEPT in backend/app/catalog.py.
+// Product types are not here: they are managed in the backoffice (GET /api/types).
 export type Dept = "fashion" | "appliances";
 export const DEPTS: Dept[] = ["fashion", "appliances"];
 
@@ -8,7 +9,8 @@ export const CATS_BY_DEPT: Record<Dept, string[]> = {
   appliances: ["kitchen", "laundry", "climate", "small"],
 };
 
-export const KINDS_BY_DEPT: Record<Dept, string[]> = {
+/** Built-in SVG drawings a type can use, per department (any of them is allowed). */
+export const ILLUSTRATIONS_BY_DEPT: Record<Dept, string[]> = {
   fashion: ["tshirt", "shirt", "dress", "jacket", "jeans", "hoodie", "bag", "shoes", "scarf"],
   appliances: ["fridge", "washer", "dishwasher", "stove", "microwave", "aircon", "vacuum", "blender", "other"],
 };

@@ -8,7 +8,7 @@ export function visual(p: Product, cls = ""): SafeHtml {
   const name = loc(p, "name");
   return p.image_url
     ? html`<img class="product-img ${cls}" src="${p.image_url}" alt="${name}" loading="lazy" referrerpolicy="no-referrer" />`
-    : html`<div class="product-illu ${cls} pal-${p.palette}">${garment(p.kind, p.palette, name)}</div>`;
+    : html`<div class="product-illu ${cls} pal-${p.palette}">${garment(p.illustration || p.kind, p.palette, name)}</div>`;
 }
 
 export function conditionBadge(p: Product): SafeHtml {

@@ -203,3 +203,44 @@ def test_appliances_department(client):
     assert admin_list and all(x["department"] == "fashion" for x in admin_list)
     stats = client.get("/api/admin/stats").json
     assert stats["appliances"] == 8 and stats["fashion"] == 10
+
+
+def test_custom_types_and_brands(client):
+    types = client.get("/api/types?department=fashion").json["types"]
+    assert any(t["key"] == "shoes" and t["name_ar"] for t in types)
+    login(client)
+    new = {"department": "fashion", "name_fr": "Sandales", "name_ar": "صنادل", "illustration": "shoes"}
+    r = client.post("/api/admin/types", json=new, headers=H)
+    assert r.status_code == 201
+    key = r.json["type"]["key"]
+    assert client.post("/api/admin/types", json=new, headers=H).json["error"] == "type_exists"
+    assert client.post("/api/admin/types", json={**new, "name_fr": "X", "illustration": "rocket"},
+                       headers=H).json["error"] == "invalid_illustration"
+
+    body = {"department": "fashion", "name_fr": "Sandales cuir", "name_ar": "صنادل", "price": 70,
+            "stock": 2, "condition": "new", "category": "women", "kind": key, "brand": "Birkenstock"}
+    p = client.post("/api/admin/products", json=body, headers=H).json["product"]
+    pub = client.get(f"/api/products/{p['id']}").json["product"]
+    assert pub["kind_label_fr"] == "Sandales" and pub["illustration"] == "shoes"
+    # unknown brand was added to the suggestions; well-known brands are pre-filled
+    brands = [b["name"] for b in client.get("/api/admin/brands?department=fashion").json["brands"]]
+    assert "Birkenstock" in brands and "Nike" in brands and "Chanel" in brands
+    app_brands = [b["name"] for b in client.get("/api/admin/brands?department=appliances").json["brands"]]
+    assert "Samsung" in app_brands and "Nike" not in app_brands
+    # a fashion type cannot be used in the appliances department
+    assert client.post("/api/admin/products", json={**body, "department": "appliances",
+                       "category": "kitchen"}, headers=H).json["error"] == "invalid_kind"
+    # a type in use cannot be deleted; once unused it can
+    assert client.delete(f"/api/admin/types/{key}", headers=H).json["error"] == "type_in_use"
+    client.delete(f"/api/admin/products/{p['id']}", headers=H)
+    assert client.delete(f"/api/admin/types/{key}", headers=H).status_code == 200
+
+    r = client.post("/api/admin/brands", json={"department": "appliances", "name": "Haier"}, headers=H)
+    assert r.json["error"] == "brand_exists"
+    bid = client.post("/api/admin/brands", json={"department": "appliances", "name": "Starlight"},
+                      headers=H).json["brand"]["id"]
+    assert client.delete(f"/api/admin/brands/{bid}", headers=H).status_code == 200
+    # anonymous visitors cannot manage types or brands
+    client.post("/api/auth/logout", headers=H)
+    assert client.post("/api/admin/types", json=new, headers=H).status_code == 401
+    assert client.get("/api/admin/brands").status_code == 401

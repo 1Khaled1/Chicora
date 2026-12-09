@@ -7,6 +7,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 
 from .media import LOCAL_URL_RE, remove_if_orphan
 from .security import error, login_required, new_id, now
+from .taxonomy import ensure_brand, type_exists, types_by_key
 
 bp = Blueprint("catalog", __name__, url_prefix="/api")
 
@@ -17,11 +18,7 @@ CATEGORIES_BY_DEPT = {
     "fashion": ("women", "men", "kids", "accessories"),
     "appliances": ("kitchen", "laundry", "climate", "small"),
 }
-KINDS_BY_DEPT = {
-    "fashion": ("tshirt", "shirt", "dress", "jacket", "jeans", "hoodie", "bag", "shoes", "scarf"),
-    "appliances": ("fridge", "washer", "dishwasher", "stove", "microwave", "aircon", "vacuum",
-                   "blender", "other"),
-}
+# Product types (the `kind` field) are managed in the backoffice: see taxonomy.py.
 CATEGORIES = tuple(c for cs in CATEGORIES_BY_DEPT.values() for c in cs)
 PALETTES = ("rose", "sand", "ink", "olive", "sky", "plum", "steel")
 GRADES = ("like_new", "very_good", "good")  # only for used items
@@ -30,12 +27,18 @@ PHONE_RE = re.compile(r"^[+\d][\d\s]{7,18}$")
 URL_RE = re.compile(r"^https://[^\s\"'<>]{4,500}$")
 
 
-def _public(p: dict) -> dict:
+def _public(p: dict, types: dict | None = None) -> dict:
+    t = (types if types is not None else types_by_key()).get(p.get("kind")) or {}
     return {k: p.get(k) for k in (
         "id", "name_fr", "name_ar", "description_fr", "description_ar", "price", "old_price",
         "condition", "grade", "category", "kind", "sizes", "stock", "image_url", "palette", "brand",
         "warranty_months", "created_at",
-    )} | {"department": p.get("department") or "fashion"}
+    )} | {
+        "department": p.get("department") or "fashion",
+        "kind_label_fr": t.get("name_fr", p.get("kind")),
+        "kind_label_ar": t.get("name_ar", p.get("kind")),
+        "illustration": t.get("illustration", p.get("kind")),
+    }
 
 
 def _dept(p: dict) -> str:
@@ -66,7 +69,8 @@ def list_products():
         items.sort(key=lambda p: -p["price"])
     else:
         items.sort(key=lambda p: -p.get("created_at", 0))
-    return jsonify({"products": [_public(p) for p in items]})
+    types = types_by_key()
+    return jsonify({"products": [_public(p, types) for p in items]})
 
 
 @bp.get("/products/<pid>")
@@ -181,7 +185,7 @@ def _clean_product(body: dict, partial: bool = False, existing: dict | None = No
             raise ValueError("invalid_category")
         out["category"] = body["category"]
     if "kind" in body or not partial:
-        if body.get("kind") not in KINDS_BY_DEPT[dept]:
+        if not type_exists(dept, str(body.get("kind", ""))):
             raise ValueError("invalid_kind")
         out["kind"] = body["kind"]
     if "palette" in body or not partial:
@@ -228,7 +232,8 @@ def admin_products():
     dept = request.args.get("department")
     if dept in DEPARTMENTS:
         items = [p for p in items if _dept(p) == dept]
-    return jsonify({"products": [dict(_public(p), active=p.get("active")) for p in items]})
+    types = types_by_key()
+    return jsonify({"products": [dict(_public(p, types), active=p.get("active")) for p in items]})
 
 
 @bp.post("/admin/products")
@@ -239,6 +244,7 @@ def admin_create_product():
     except ValueError as e:
         return error(str(e))
     data.update(id=new_id(), created_at=now(), created_by=g.user["id"])
+    ensure_brand(data["department"], data.get("brand", ""))
     p = current_app.store.insert("products", data)
     return jsonify({"product": p}), 201
 
@@ -255,6 +261,7 @@ def admin_update_product(pid):
         return error(str(e))
     data["updated_at"] = now()
     product = current_app.store.update("products", pid, data)
+    ensure_brand(product.get("department") or "fashion", product.get("brand", ""))
     if old.get("image_url") != product.get("image_url"):
         remove_if_orphan(old.get("image_url"))
     return jsonify({"product": product})

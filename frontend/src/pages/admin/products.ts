@@ -1,4 +1,4 @@
-import { api, ApiError, type Product } from "../../api";
+import { api, ApiError, type Brand, type Product, type ProductType } from "../../api";
 import { loc, money, t, tErr } from "../../i18n";
 import type { Key } from "../../i18n/fr";
 import { $, $$, html, mount } from "../../lib/html";
@@ -7,7 +7,7 @@ import type { Ctx } from "../../router";
 import { garment, PALETTES } from "../../ui/garment";
 import { icon } from "../../ui/icons";
 import { toast } from "../../ui/toast";
-import { CATS_BY_DEPT, CLOTHING_SIZES, type Dept, KINDS_BY_DEPT, SHOE_SIZES } from "../../catalog-meta";
+import { CATS_BY_DEPT, CLOTHING_SIZES, type Dept, ILLUSTRATIONS_BY_DEPT, SHOE_SIZES } from "../../catalog-meta";
 import { visual } from "../shop/common";
 import { adminShell, boHead } from "./shell";
 
@@ -37,7 +37,7 @@ async function productsAdminPage(ctx: Ctx, dept: Dept) {
           ${products.map(
             (p) => html`<tr>
               <td class="thumb">${visual(p)}</td>
-              <th scope="row">${loc(p, "name")}<small>${t(`cat.${p.category}` as Key)} · ${t(`kind.${p.kind}` as Key)} · ${p.brand}</small></th>
+              <th scope="row">${loc(p, "name")}<small>${t(`cat.${p.category}` as Key)} · ${loc(p, "kind_label")} · ${p.brand}</small></th>
               <td>${t((p.condition === "used" ? usedLabel(dept) : "cond.new") as Key)}${p.grade ? html`<small>${t(`grade.${p.grade}` as Key)}</small>` : ""}</td>
               <td class="num">${money(p.price)}</td>
               <td class="num ${p.stock <= 2 ? "warn" : ""}">${p.stock}</td>
@@ -73,9 +73,14 @@ async function productsAdminPage(ctx: Ctx, dept: Dept) {
   );
 }
 
-function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
+async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
   const CATS = CATS_BY_DEPT[dept];
-  const KINDS = KINDS_BY_DEPT[dept];
+  // Types and brands are managed in the backoffice ("Types & marques").
+  const [{ types }, { brands }] = await Promise.all([
+    api.get<{ types: ProductType[] }>(`/types?department=${dept}`),
+    api.get<{ brands: Brand[] }>(`/admin/brands?department=${dept}`),
+  ]);
+  const typeName = (ty: ProductType) => loc(ty, "name");
   const fashion = dept === "fashion";
   const dlg = $<HTMLDialogElement>("#pdlg", ctx.view)!;
   const sel = (name: string, values: string[], current: string | null | undefined, label: (v: string) => string, allowEmpty = false) =>
@@ -89,7 +94,7 @@ function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
   const external = p?.image_url && !uploaded ? p.image_url : "";
   // Sizes: preset chips for the product type (clothing XS–XXL, shoes EU 20–48) + free extras.
   const chosen = new Set(p?.sizes ?? []);
-  const ownPresets = p?.kind === "shoes" ? SHOE_SIZES : CLOTHING_SIZES;
+  const ownPresets = p?.illustration === "shoes" ? SHOE_SIZES : CLOTHING_SIZES;
   const extraSizes = (p?.sizes ?? []).filter((x) => !ownPresets.includes(x));
 
   mount(
@@ -106,9 +111,34 @@ function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
       <label>${t("bo.condition")}${sel("condition", ["new", "used"], p?.condition ?? "new", (v) => t((v === "used" ? usedLabel(dept) : "cond.new") as Key))}</label>
       <label>${t("bo.grade")}${sel("grade", GRADES, p?.grade, (v) => t(`grade.${v}` as Key), true)}</label>
       <label>${t("bo.category")}${sel("category", CATS, p?.category ?? CATS[0], (v) => t(`cat.${v}` as Key))}</label>
-      <label>${t("bo.kind")}${sel("kind", KINDS, p?.kind ?? KINDS[0], (v) => t(`kind.${v}` as Key))}</label>
+      <div class="kind-field">
+        <label for="pkind">${t("bo.kind")}</label>
+        <div class="kind-row">
+          <select name="kind" id="pkind"></select>
+          <button type="button" class="btn ghost kind-add" id="ptype-open" title="${t("bo.new_type")}">${icon("plus")}<span>${t("bo.new_type")}</span></button>
+        </div>
+      </div>
+      <div class="type-quick span2" id="ptype-new" hidden>
+        <b>${icon("plus")} ${t("bo.new_type")}</b>
+        <div class="form-grid">
+          <label>${t("bo.type_name_fr")}<input id="ptype-fr" maxlength="60" /></label>
+          <label>${t("bo.type_name_ar")}<input id="ptype-ar" maxlength="60" dir="rtl" /></label>
+          <label class="span2">${t("bo.illustration")}<select id="ptype-illu">
+            ${ILLUSTRATIONS_BY_DEPT[dept].map((k) => {
+              const b = types.find((ty) => ty.key === k);
+              return html`<option value="${k}">${b ? typeName(b) : k}</option>`;
+            })}</select></label>
+        </div>
+        <p class="form-error" id="ptype-err" role="alert"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn sm ghost" id="ptype-cancel">${t("bo.cancel")}</button>
+          <button type="button" class="btn sm primary" id="ptype-save">${icon("check")} ${t("bo.create")}</button>
+        </div>
+      </div>
       <label>${t("bo.stock")}<input name="stock" type="number" min="0" step="1" value="${p?.stock ?? 1}" dir="ltr" /></label>
-      <label>${t("bo.brand")}<input name="brand" maxlength="60" value="${p?.brand ?? ""}" /></label>
+      <label>${t("bo.brand")}<input name="brand" maxlength="60" list="pbrands" autocomplete="off" value="${p?.brand ?? ""}" />
+        <span class="hint">${t("bo.brand_hint")}</span></label>
+      <datalist id="pbrands">${brands.map((b) => html`<option value="${b.name}"></option>`)}</datalist>
       ${fashion ? "" : html`<label>${t("bo.warranty")}<input name="warranty_months" type="number" min="0" max="120" step="1" value="${p?.warranty_months ?? ""}" dir="ltr" /></label>`}
       ${fashion ? html`<fieldset class="size-picker span2">
         <legend id="psizes-legend"></legend>
@@ -150,6 +180,47 @@ function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
   const form = $<HTMLFormElement>("#pform", dlg)!;
   $("#pclose", dlg)!.onclick = $("#pcancel", dlg)!.onclick = () => dlg.close();
 
+  const kindSel = $<HTMLSelectElement>("#pkind", dlg)!;
+  const fillKinds = (selected: string) =>
+    mount(kindSel, html`${types.map((ty) => html`<option value="${ty.key}" ${ty.key === selected ? html`selected` : ""}>${typeName(ty)}</option>`)}`);
+  fillKinds(p?.kind ?? types[0]?.key ?? "");
+  const kindIllu = () => types.find((ty) => ty.key === kindSel.value)?.illustration ?? kindSel.value;
+
+  // Quick "new type" panel inside the product form
+  const quick = $("#ptype-new", dlg)!;
+  const toggleQuick = (open: boolean) => {
+    quick.hidden = !open;
+    $("#ptype-err", dlg)!.textContent = "";
+    if (open) $<HTMLInputElement>("#ptype-fr", dlg)!.focus();
+  };
+  $("#ptype-open", dlg)!.onclick = () => toggleQuick(quick.hidden);
+  $("#ptype-cancel", dlg)!.onclick = () => toggleQuick(false);
+  quick.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault(); // don't submit the product form
+      $<HTMLButtonElement>("#ptype-save", dlg)!.click();
+    }
+  });
+  $("#ptype-save", dlg)!.onclick = async () => {
+    try {
+      const { type } = await api.post<{ type: ProductType }>("/admin/types", {
+        department: dept,
+        name_fr: $<HTMLInputElement>("#ptype-fr", dlg)!.value,
+        name_ar: $<HTMLInputElement>("#ptype-ar", dlg)!.value,
+        illustration: $<HTMLSelectElement>("#ptype-illu", dlg)!.value,
+      });
+      types.push(type);
+      fillKinds(type.key);
+      kindSel.dispatchEvent(new Event("change", { bubbles: true }));
+      $<HTMLInputElement>("#ptype-fr", dlg)!.value = "";
+      $<HTMLInputElement>("#ptype-ar", dlg)!.value = "";
+      toggleQuick(false);
+      toast(t("bo.type_created"));
+    } catch (err) {
+      $("#ptype-err", dlg)!.textContent = tErr((err as ApiError).code);
+    }
+  };
+
   const urlInput = $<HTMLInputElement>("#purl", dlg)!;
   const fileInput = $<HTMLInputElement>("#pfile", dlg)!;
   const removeBtn = $<HTMLButtonElement>("#premove", dlg)!;
@@ -165,7 +236,7 @@ function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
         ? html`<span class="muted">${t("bo.uploading")}</span>`
         : src
           ? html`<img src="${src}" alt="" />`
-          : html`<div class="product-illu">${garment(String(fd.get("kind")), String(fd.get("palette")), "")}</div>`,
+          : html`<div class="product-illu">${garment(kindIllu(), String(fd.get("palette")), "")}</div>`,
     );
     $("#pupload-label", dlg)!.textContent = uploaded ? t("bo.replace_photo") : t("bo.upload_photo");
     removeBtn.hidden = !src;
@@ -173,7 +244,7 @@ function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
   };
   refresh();
 
-  const presets = () => (String(new FormData(form).get("kind")) === "shoes" ? SHOE_SIZES : CLOTHING_SIZES);
+  const presets = () => (kindIllu() === "shoes" ? SHOE_SIZES : CLOTHING_SIZES);
   const sizeGrid = $("#psizes", dlg);
   if (sizeGrid) {
     // clothing only: XS–XXL, or EU 20–48 when the type is shoes

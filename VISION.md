@@ -61,6 +61,7 @@ backend/
   app/admins.py     super-admin only: create, suspend, activate, reset link
   app/catalog.py    public catalogue, orders, backoffice CRUD + stats
   app/media.py      photo upload (JPEG/PNG/WebP, 5 MB) and /uploads/<name>
+  app/taxonomy.py   product types and brand suggestions (built-ins seeded on first boot)
   app/storage/      Store interface · JsonStore (now) · MariaDBStore (Phase 2)
   sql/schema.sql    MariaDB schema, ready for Phase 2
 Dockerfile          builds the frontend, then serves it from Flask
@@ -93,6 +94,7 @@ over. Email delivery is Phase 3.
 - [x] Product photos: upload from the backoffice (resized in the browser), or an https link, or an SVG illustration in a chosen colour
 - [x] Size picker: clothing XS · S · M · L · XL · XXL, shoes EU 20 → 48 (baby to adult), plus free sizes (jeans 36, kids 6A)
 - [x] Électroménager department (new + occasion): shop filter, home cards, own backoffice section, warranty field, SVG illustrations
+- [x] Product types managed in the backoffice (create from the product form or *Types & marques*, FR + AR names, SVG drawing); brand suggestions pre-filled (Nike, Adidas, Chanel, Samsung, Bosch…) and auto-extended
 - [x] Backend tests (`backend/tests`)
 - [x] Docker image + Render web service
 - [ ] Set a custom domain (optional)
@@ -123,6 +125,7 @@ over. Email delivery is Phase 3.
 | 2026-12-09 | Drop Liquid Glass, Three.js and dark mode; static light theme in a Cloudflare-style palette | Owner asked for the simplest possible look, light mode only, no moving background. JS bundle went from ~520 kB to ~57 kB. |
 | 2026-12-09 | Photos: upload, link or illustration, in that order of choice | Real pictures when we have the article, an external link when it is hosted elsewhere, a coloured SVG illustration otherwise. Uploads are resized to 1600px WebP in the browser (smaller, no EXIF/GPS) and checked by their magic bytes on the server; SVG uploads refused. |
 | 2026-12-09 | One `products` collection with a `department` field (`fashion` / `appliances`) | Same cart, orders, photos and backoffice code for both; categories and types are validated per department (`CATEGORIES_BY_DEPT`, `KINDS_BY_DEPT` in `catalog.py`, mirrored in `frontend/src/catalog-meta.ts`). Products saved before the change count as `fashion`. |
+| 2026-12-09 | Types and brands are data, not code | Admins can add a type without a deploy. A custom type reuses one of the built-in drawings and inherits its behaviour (e.g. the shoe drawing gives EU 20–48 sizes). Brands stay free text on the product; the list is only suggestions, extended automatically when a new brand is saved. |
 | 2026-12-09 | gunicorn with 1 worker | JSON store and login throttle live in one process. Revisit in Phase 2. |
 
 ## 7. Known limits (Phase 1)
@@ -151,3 +154,6 @@ over. Email delivery is Phase 3.
   department, home "Nos rayons" cards, 9 appliance types with SVG illustrations, warranty
   field; backoffice split into *Vêtements* and *Électroménager* sections, each with photo
   upload, link or illustration, and descriptions. 7 demo appliances seeded.
+- **2026-12-09** — Backoffice *Types & marques* page (per department) and "+ Nouveau type"
+  inside the product form; brand field with suggestions (73 fashion, 48 appliance brands
+  pre-filled, new brands added on save). Type labels now come from the API.
