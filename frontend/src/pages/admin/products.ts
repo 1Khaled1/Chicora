@@ -2,8 +2,9 @@ import { api, ApiError, type Product } from "../../api";
 import { loc, money, t, tErr } from "../../i18n";
 import type { Key } from "../../i18n/fr";
 import { $, $$, html, mount } from "../../lib/html";
+import { prepareImage } from "../../lib/image";
 import type { Ctx } from "../../router";
-import { PALETTES } from "../../ui/garment";
+import { garment, PALETTES } from "../../ui/garment";
 import { icon } from "../../ui/icons";
 import { toast } from "../../ui/toast";
 import { visual } from "../shop/common";
@@ -74,6 +75,11 @@ function openForm(ctx: Ctx, p: Product | null) {
       (v) => html`<option value="${v}" ${v === current ? html`selected` : ""}>${label(v)}</option>`,
     )}</select>`;
 
+  // A photo is either an upload (/uploads/…) or an external https link; without either,
+  // the shop shows the SVG illustration in the chosen colour.
+  let uploaded: string | null = p?.image_url?.startsWith("/uploads/") ? p.image_url : null;
+  const external = p?.image_url && !uploaded ? p.image_url : "";
+
   mount(
     dlg,
     html`<form method="dialog" id="pform" class="form-grid" novalidate>
@@ -92,8 +98,25 @@ function openForm(ctx: Ctx, p: Product | null) {
       <label>${t("bo.stock")}<input name="stock" type="number" min="0" step="1" value="${p?.stock ?? 1}" dir="ltr" /></label>
       <label>${t("bo.brand")}<input name="brand" maxlength="60" value="${p?.brand ?? ""}" /></label>
       <label>${t("bo.sizes")}<input name="sizes" maxlength="80" value="${p?.sizes.join(", ") ?? ""}" dir="ltr" /></label>
-      <label>${t("bo.palette")}${sel("palette", Object.keys(PALETTES), p?.palette ?? "rose", (v) => v)}</label>
-      <label class="span2">${t("bo.image_url")}<input name="image_url" type="url" maxlength="500" value="${p?.image_url ?? ""}" dir="ltr" placeholder="https://…" /></label>
+      <fieldset class="photo-field span2">
+        <legend>${t("bo.photo")}</legend>
+        <div class="photo-preview" id="ppreview" aria-label="${t("bo.preview")}"></div>
+        <div class="photo-controls">
+          <div class="photo-buttons">
+            <label class="btn file-btn">${icon("upload")} <span id="pupload-label"></span>
+              <input type="file" id="pfile" accept="image/jpeg,image/png,image/webp" class="sr-only" /></label>
+            <button type="button" class="btn ghost" id="premove">${icon("trash")} ${t("bo.remove_photo")}</button>
+          </div>
+          <p class="hint">${t("bo.photo_hint")}</p>
+          <label>${t("bo.image_url")}<input name="image_url" id="purl" type="url" maxlength="500" value="${external}" dir="ltr" placeholder="https://…" /></label>
+          <fieldset class="swatches" id="pswatches"><legend>${t("bo.palette")}</legend>
+            ${Object.entries(PALETTES).map(
+              ([name, [a, b]]) => html`<label class="swatch" title="${name}" style="--a:${a};--b:${b}">
+                <input type="radio" name="palette" value="${name}" ${name === (p?.palette ?? "rose") ? html`checked` : ""} /><span class="sr-only">${name}</span></label>`,
+            )}
+          </fieldset>
+        </div>
+      </fieldset>
       <label class="check span2"><input type="checkbox" name="active" ${p?.active === false ? "" : html`checked`} /> ${t("bo.active")}</label>
       <p class="form-error span2" role="alert"></p>
       <div class="modal-actions span2">
@@ -104,12 +127,64 @@ function openForm(ctx: Ctx, p: Product | null) {
   );
   const form = $<HTMLFormElement>("#pform", dlg)!;
   $("#pclose", dlg)!.onclick = $("#pcancel", dlg)!.onclick = () => dlg.close();
+
+  const urlInput = $<HTMLInputElement>("#purl", dlg)!;
+  const fileInput = $<HTMLInputElement>("#pfile", dlg)!;
+  const removeBtn = $<HTMLButtonElement>("#premove", dlg)!;
+  const preview = $("#ppreview", dlg)!;
+  const errBox = $(".form-error", form)!;
+  const photo = () => (/^https:\/\//.test(urlInput.value.trim()) ? urlInput.value.trim() : null) || uploaded;
+  const refresh = (busy = false) => {
+    const src = photo();
+    const fd = new FormData(form);
+    mount(
+      preview,
+      busy
+        ? html`<span class="muted">${t("bo.uploading")}</span>`
+        : src
+          ? html`<img src="${src}" alt="" />`
+          : html`<div class="product-illu">${garment(String(fd.get("kind")), String(fd.get("palette")), "")}</div>`,
+    );
+    $("#pupload-label", dlg)!.textContent = uploaded ? t("bo.replace_photo") : t("bo.upload_photo");
+    removeBtn.hidden = !src;
+    $("#pswatches", dlg)!.classList.toggle("dim", !!src);
+  };
+  refresh();
+  form.addEventListener("change", (e) => {
+    if ((e.target as HTMLElement).id !== "pfile") refresh();
+  });
+  urlInput.addEventListener("input", () => {
+    if (urlInput.value.trim()) uploaded = null;
+    refresh();
+  });
+  removeBtn.onclick = () => {
+    uploaded = null;
+    urlInput.value = "";
+    refresh();
+  };
+  fileInput.onchange = async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = "";
+    if (!file) return;
+    errBox.textContent = "";
+    refresh(true);
+    try {
+      const fdata = new FormData();
+      fdata.append("file", await prepareImage(file).catch(() => file), "photo");
+      uploaded = (await api.upload<{ url: string }>("/admin/uploads", fdata)).url;
+      urlInput.value = "";
+    } catch (err) {
+      errBox.textContent = tErr((err as ApiError).code ?? "invalid_image");
+    }
+    refresh();
+  };
   form.onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
     const body: Record<string, unknown> = Object.fromEntries(fd.entries());
     body.active = fd.has("active");
     body.grade = body.condition === "used" ? body.grade || null : null;
+    body.image_url = photo();
     try {
       if (p) await api.put(`/admin/products/${p.id}`, body);
       else await api.post("/admin/products", body);

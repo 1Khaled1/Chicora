@@ -22,10 +22,11 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.store = make_store(app.config)
     seed(app.store, app.config)
 
-    from . import admins, auth, catalog
+    from . import admins, auth, catalog, media
     app.register_blueprint(auth.bp)
     app.register_blueprint(admins.bp)
     app.register_blueprint(catalog.bp)
+    app.register_blueprint(media.bp)
 
     app.before_request(csrf_guard)
     app.before_request(load_current_user)
@@ -37,7 +38,7 @@ def create_app(overrides: dict | None = None) -> Flask:
 
     @app.errorhandler(404)
     def not_found(_e):
-        if request.path.startswith("/api/"):
+        if request.path.startswith(("/api/", "/uploads/")):
             return jsonify({"error": "not_found"}), 404
         return spa("")
 

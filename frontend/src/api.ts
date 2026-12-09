@@ -6,15 +6,16 @@ export class ApiError extends Error {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
+  const isForm = body instanceof FormData;
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: "same-origin",
       headers: {
         "X-Chicora": "1", // CSRF guard header, see backend/app/security.py
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(body !== undefined && !isForm ? { "Content-Type": "application/json" } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError("network", 0);
@@ -30,6 +31,7 @@ export const api = {
   put: <T>(p: string, b: unknown) => request<T>("PUT", p, b),
   patch: <T>(p: string, b: unknown) => request<T>("PATCH", p, b),
   del: <T>(p: string) => request<T>("DELETE", p),
+  upload: <T>(p: string, form: FormData) => request<T>("POST", p, form),
 };
 
 export interface User {

@@ -5,6 +5,7 @@ import re
 
 from flask import Blueprint, current_app, g, jsonify, request
 
+from .media import LOCAL_URL_RE, remove_if_orphan
 from .security import error, login_required, new_id, now
 
 bp = Blueprint("catalog", __name__, url_prefix="/api")
@@ -171,7 +172,7 @@ def _clean_product(body: dict, partial: bool = False):
         out["sizes"] = [str(s).strip()[:10] for s in sizes][:15]
     if "image_url" in body or not partial:
         url = str(body.get("image_url", "") or "").strip()
-        if url and not URL_RE.match(url):
+        if url and not (URL_RE.match(url) or LOCAL_URL_RE.match(url)):
             raise ValueError("invalid_image_url")
         out["image_url"] = url or None
     if "active" in body or not partial:
@@ -203,21 +204,27 @@ def admin_create_product():
 @bp.put("/admin/products/<pid>")
 @login_required
 def admin_update_product(pid):
-    if not current_app.store.get("products", pid):
+    old = current_app.store.get("products", pid)
+    if not old:
         return error("not_found", 404)
     try:
         data = _clean_product(request.get_json(silent=True) or {}, partial=True)
     except ValueError as e:
         return error(str(e))
     data["updated_at"] = now()
-    return jsonify({"product": current_app.store.update("products", pid, data)})
+    product = current_app.store.update("products", pid, data)
+    if old.get("image_url") != product.get("image_url"):
+        remove_if_orphan(old.get("image_url"))
+    return jsonify({"product": product})
 
 
 @bp.delete("/admin/products/<pid>")
 @login_required
 def admin_delete_product(pid):
-    if not current_app.store.delete("products", pid):
+    old = current_app.store.get("products", pid)
+    if not old or not current_app.store.delete("products", pid):
         return error("not_found", 404)
+    remove_if_orphan(old.get("image_url"))
     return jsonify({"ok": True})
 
 

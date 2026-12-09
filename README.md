@@ -62,6 +62,8 @@ On the free plan, data resets whenever the service restarts (see VISION.md, *Kno
 | GET | `/api/products`, `/api/products/<id>` | public |
 | POST | `/api/orders` | public |
 | GET/POST/PUT/DELETE | `/api/admin/products[/<id>]` | signed in |
+| POST | `/api/admin/uploads` (multipart `file`) → `{url}` | signed in |
+| GET | `/uploads/<name>` | public |
 | GET/PATCH | `/api/admin/orders[/<id>]`, GET `/api/admin/stats` | signed in |
 
 Every `POST/PUT/PATCH/DELETE` must send the header `X-Chicora: 1` (CSRF guard).

@@ -28,4 +28,4 @@ class Config:
     PERMANENT_SESSION_LIFETIME = 60 * 60 * 8  # 8 hours
 
     RESET_TOKEN_TTL = 60 * 60  # 1 hour
-    MAX_CONTENT_LENGTH = 1 * 1024 * 1024
+    MAX_CONTENT_LENGTH = 6 * 1024 * 1024  # photo uploads (5 MB) + form overhead

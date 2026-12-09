@@ -54,6 +54,7 @@ backend/
   app/auth.py       login / logout / me / change-password / reset-password
   app/admins.py     super-admin only: create, suspend, activate, reset link
   app/catalog.py    public catalogue, orders, backoffice CRUD + stats
+  app/media.py      photo upload (JPEG/PNG/WebP, 5 MB) and /uploads/<name>
   app/storage/      Store interface · JsonStore (now) · MariaDBStore (Phase 2)
   sql/schema.sql    MariaDB schema, ready for Phase 2
 Dockerfile          builds the frontend, then serves it from Flask
@@ -83,6 +84,7 @@ over. Email delivery is Phase 3.
 - [x] Login / logout, password change, one-time reset links
 - [x] Admin management: create, suspend/reactivate, roles
 - [x] Backoffice: dashboard, products CRUD, orders status
+- [x] Product photos: upload from the backoffice (resized in the browser), or an https link, or an SVG illustration in a chosen colour
 - [x] Backend tests (`backend/tests`)
 - [x] Docker image + Render web service
 - [ ] Set a custom domain (optional)
@@ -91,7 +93,7 @@ over. Email delivery is Phase 3.
 - [ ] Provision VPS (Debian), MariaDB, nginx + TLS (Let's Encrypt), gunicorn under systemd
 - [ ] Implement `MariaDBStore` (SQLAlchemy Core + PyMySQL), apply `backend/sql/schema.sql`
 - [ ] Move login throttle to the DB (or Redis) so several workers can run
-- [ ] Product photo upload (stored on the VPS, served by nginx)
+- [ ] Serve `DATA_DIR/uploads` directly from nginx; several photos per product
 - [ ] Nightly database backup
 
 ### Phase 3 — Growth
@@ -111,6 +113,7 @@ over. Email delivery is Phase 3.
 | 2026-12-09 | No frontend framework | Small bundle, full control of the glass/RTL details; a tiny escaped `html` template tag prevents XSS. |
 | 2026-12-09 | Reset links instead of emails | No email provider yet; links are single-use, hashed at rest, 1-hour expiry. |
 | 2026-12-09 | Drop Liquid Glass, Three.js and dark mode; static light theme in a Cloudflare-style palette | Owner asked for the simplest possible look, light mode only, no moving background. JS bundle went from ~520 kB to ~57 kB. |
+| 2026-12-09 | Photos: upload, link or illustration, in that order of choice | Real pictures when we have the article, an external link when it is hosted elsewhere, a coloured SVG illustration otherwise. Uploads are resized to 1600px WebP in the browser (smaller, no EXIF/GPS) and checked by their magic bytes on the server; SVG uploads refused. |
 | 2026-12-09 | gunicorn with 1 worker | JSON store and login throttle live in one process. Revisit in Phase 2. |
 
 ## 7. Known limits (Phase 1)
@@ -119,7 +122,7 @@ over. Email delivery is Phase 3.
   after ~15 minutes without traffic: every restart or deploy returns to the seed catalogue
   and the bootstrap superadmin only. Real data waits for Phase 2.
 - First visit after sleep takes ~30–60 s (free-plan cold start).
-- Product images are SVG illustrations or an external `https://` URL; no upload yet.
+- Uploaded photos live on the same ephemeral disk, so they are also wiped on restart.
 
 ## 8. Journal
 
@@ -131,3 +134,5 @@ over. Email delivery is Phase 3.
 - **2026-12-09** — Redesign: light mode only, static background, Cloudflare-style palette
   (orange hero band, white cards, pill buttons). Removed Three.js/GLSL, glass blur, travelling
   beam, cursor spotlight and theme toggle. Logo recoloured to orange.
+- **2026-12-09** — Backoffice product form: photo upload with preview, replace/remove,
+  external link kept as an option, colour swatches for the illustration fallback.

@@ -124,3 +124,44 @@ def test_spa_fallback_and_headers(client):
 def test_root_serves_spa_or_build_hint(client):
     assert client.get("/").status_code in (200, 503)
     assert client.get("/admin/whatever").status_code in (200, 503)
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+def test_photo_upload_flow(client):
+    import io
+    up = lambda data, name="a.png": client.post(
+        "/api/admin/uploads", data={"file": (io.BytesIO(data), name)},
+        headers=H, content_type="multipart/form-data")
+    assert up(PNG).status_code == 401
+    login(client)
+    assert up(b"<svg onload=alert(1)>", "x.png").json["error"] == "invalid_image"
+    assert up(b"GIF89a" + b"\x00" * 20).json["error"] == "invalid_image"
+    r = up(PNG, "../../evil.php")
+    assert r.status_code == 201
+    url = r.json["url"]
+    assert url.startswith("/uploads/") and url.endswith(".png")
+    got = client.get(url)
+    assert got.status_code == 200 and got.data == PNG and got.mimetype == "image/png"
+    for probe in ("/uploads/..%2Fchicora.json", "/uploads/../chicora.json", "/uploads/x.svg"):
+        r = client.get(probe)
+        assert b"password_hash" not in r.data and r.mimetype != "image/svg+xml"
+
+    body = {"name_fr": "Pull", "name_ar": "كنزة", "price": 50, "stock": 1, "condition": "new",
+            "category": "men", "kind": "hoodie", "image_url": url}
+    pid = client.post("/api/admin/products", json=body, headers=H).json["product"]["id"]
+    assert client.post("/api/admin/products", json={**body, "image_url": "/uploads/../x.png"},
+                       headers=H).json["error"] == "invalid_image_url"
+    # replacing the photo with an external URL deletes the orphaned upload
+    client.put(f"/api/admin/products/{pid}", json={"image_url": "https://example.com/a.jpg"}, headers=H)
+    assert client.get(url).status_code == 404
+
+
+def test_upload_too_large(client):
+    import io
+    login(client)
+    big = PNG + b"\x00" * (5 * 1024 * 1024)
+    r = client.post("/api/admin/uploads", data={"file": (io.BytesIO(big), "b.png")},
+                    headers=H, content_type="multipart/form-data")
+    assert r.status_code == 413
