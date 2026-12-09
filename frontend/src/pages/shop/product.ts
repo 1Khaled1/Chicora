@@ -1,6 +1,5 @@
 import { api, type Product } from "../../api";
 import { loc, t, tErr } from "../../i18n";
-import type { Key } from "../../i18n/fr";
 import { $, $$, html, mount } from "../../lib/html";
 import type { Ctx } from "../../router";
 import { addToCart } from "../../state";
@@ -27,7 +26,7 @@ export async function productPage({ view, params }: Ctx) {
       <div class="pd-info glass glass-strong">
         ${conditionBadge(p)}
         <h1>${loc(p, "name")}</h1>
-        <p class="pd-meta">${t("product.brand")}: <b>${p.brand || "—"}</b> · ${t(`cat.${p.category}` as Key)} · ${loc(p, "kind_label")}</p>
+        <p class="pd-meta">${t("product.brand")}: <b>${p.brand || "—"}</b> · ${loc(p, "category_label")} · ${loc(p, "kind_label")}</p>
         <div class="pd-price">${priceBlock(p)}</div>
         <p class="pd-desc">${loc(p, "description")}</p>
         ${p.warranty_months ? html`<p class="warranty">${icon("shield")} ${t("product.warranty", { n: p.warranty_months })}</p>` : ""}

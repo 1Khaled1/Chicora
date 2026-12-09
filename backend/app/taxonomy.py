@@ -15,7 +15,11 @@ from .security import error, login_required, new_id, now
 
 bp = Blueprint("taxonomy", __name__, url_prefix="/api")
 
-DEPARTMENTS = ("fashion", "appliances", "accessories")
+
+
+def _dept_ok(key) -> bool:
+    from .departments import dept_exists  # late import: departments imports this module
+    return dept_exists(key)
 
 # key: (department, name_fr, name_ar). The key doubles as the name of its SVG drawing.
 BUILTIN_TYPES = {
@@ -130,7 +134,7 @@ def _names(body: dict):
 @bp.get("/types")
 def list_types():
     dept = request.args.get("department")
-    items = [t for t in current_app.store.all("types") if dept not in DEPARTMENTS or t["department"] == dept]
+    items = [t for t in current_app.store.all("types") if not dept or t["department"] == dept]
     # built-ins in their natural order (T-shirt first), then custom types alphabetically
     items.sort(key=lambda t: (not t.get("builtin"), "" if t.get("builtin") else t["name_fr"].casefold()))
     counts: dict[str, int] = {}
@@ -145,7 +149,7 @@ def list_types():
 def create_type():
     body = request.get_json(silent=True) or {}
     dept = body.get("department")
-    if dept not in DEPARTMENTS:
+    if not _dept_ok(dept):
         return error("invalid_department")
     try:
         fr, ar = _names(body)
@@ -202,7 +206,7 @@ def delete_type(key):
 @login_required
 def list_brands():
     dept = request.args.get("department")
-    items = [b for b in current_app.store.all("brands") if dept not in DEPARTMENTS or b["department"] == dept]
+    items = [b for b in current_app.store.all("brands") if not dept or b["department"] == dept]
     items.sort(key=lambda b: b["name"].casefold())
     return jsonify({"brands": [{k: b[k] for k in ("id", "name", "department")} for b in items]})
 
@@ -213,7 +217,7 @@ def create_brand():
     body = request.get_json(silent=True) or {}
     dept = body.get("department")
     name = str(body.get("name", "")).strip()[:60]
-    if dept not in DEPARTMENTS:
+    if not _dept_ok(dept):
         return error("invalid_department")
     if not name:
         return error("missing_fields")

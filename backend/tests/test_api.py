@@ -202,7 +202,7 @@ def test_appliances_department(client):
     admin_list = client.get("/api/admin/products?department=fashion").json["products"]
     assert admin_list and all(x["department"] == "fashion" for x in admin_list)
     stats = client.get("/api/admin/stats").json
-    assert stats["appliances"] == 8 and stats["fashion"] == 8 and stats["accessories"] == 6
+    assert stats["departments"] == {"fashion": 8, "appliances": 8, "accessories": 6}
 
 
 def test_custom_types_and_brands(client):
@@ -263,3 +263,60 @@ def test_accessories_new_only(client):
                        "kind": "bag", "condition": "new"}, headers=H).json["error"] == "invalid_kind"
     brands = [b["name"] for b in client.get("/api/admin/brands?department=accessories").json["brands"]]
     assert "Ray-Ban" in brands and "Pandora" in brands
+
+
+def test_departments_are_managed_from_backoffice(client):
+    pub = client.get("/api/departments").json["departments"]
+    assert [d["key"] for d in pub] == ["fashion", "appliances", "accessories"]
+    acc = pub[2]
+    assert acc["new_only"] and [c["key"] for c in acc["categories"]] == ["women", "men", "kids", "unisex"]
+
+    login(client)
+    new = {"name_fr": "Maison & Déco", "name_ar": "منزل وديكور", "icon": "home",
+           "illustration": "other", "palette": "olive", "new_only": True, "has_sizes": False,
+           "has_warranty": False, "description_fr": "Linge, déco.", "category_fr": "Linge de maison",
+           "category_ar": "مفروشات"}
+    r = client.post("/api/admin/departments", json=new, headers=H)
+    assert r.status_code == 201
+    d = r.json["department"]
+    assert d["key"] == "maison-deco" and [c["key"] for c in d["categories"]] == ["linge-de-maison"]
+    assert client.post("/api/admin/departments", json=new, headers=H).json["error"] == "department_exists"
+    assert client.post("/api/admin/departments", json={**new, "name_fr": "X", "icon": "rocket"},
+                       headers=H).json["error"] == "invalid_icon"
+
+    # it starts with one generic type, and new categories can be added
+    types = client.get("/api/types?department=maison-deco").json["types"]
+    assert len(types) == 1 and types[0]["name_fr"] == "Article"
+    cid = client.post("/api/admin/departments/maison-deco/categories",
+                      json={"name_fr": "Décoration", "name_ar": "ديكور"}, headers=H).json["category"]["id"]
+
+    # products follow the department rules: new only, no sizes, no warranty
+    body = {"department": "maison-deco", "name_fr": "Housse", "name_ar": "غطاء", "price": 40,
+            "stock": 3, "category": "decoration", "kind": types[0]["key"], "sizes": ["M"],
+            "warranty_months": 12, "brand": "Maison Tunis"}
+    assert client.post("/api/admin/products", json={**body, "condition": "used"},
+                       headers=H).json["error"] == "new_only"
+    p = client.post("/api/admin/products", json=body, headers=H).json["product"]
+    assert p["condition"] == "new" and p["sizes"] == [] and p["warranty_months"] is None
+    pub_p = client.get(f"/api/products/{p['id']}").json["product"]
+    assert pub_p["category_label_fr"] == "Décoration"
+    assert client.get("/api/products?department=maison-deco").json["products"]
+
+    # in-use category/department cannot be deleted; hiding a department hides its products
+    assert client.delete(f"/api/admin/categories/{cid}", headers=H).json["error"] == "category_in_use"
+    assert client.delete("/api/admin/departments/maison-deco", headers=H).json["error"] == "department_in_use"
+    client.patch("/api/admin/departments/maison-deco", json={"active": False}, headers=H)
+    assert "maison-deco" not in [d["key"] for d in client.get("/api/departments").json["departments"]]
+    assert client.get(f"/api/products/{p['id']}").status_code == 404
+    admin_all = client.get("/api/admin/departments").json["departments"]
+    assert any(d["key"] == "maison-deco" and d["products"] == 1 for d in admin_all)
+
+    # reorder: move the new department up one place
+    client.patch("/api/admin/departments/maison-deco", json={"move": -1, "active": True}, headers=H)
+    order = [d["key"] for d in client.get("/api/departments").json["departments"]]
+    assert order == ["fashion", "appliances", "maison-deco", "accessories"]
+
+    # once empty it can be deleted, with its categories, types and brands
+    client.delete(f"/api/admin/products/{p['id']}", headers=H)
+    assert client.delete("/api/admin/departments/maison-deco", headers=H).status_code == 200
+    assert client.get("/api/types?department=maison-deco").json["types"] == []

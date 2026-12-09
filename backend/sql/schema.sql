@@ -27,10 +27,43 @@ CREATE TABLE reset_tokens (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+CREATE TABLE departments (
+  id              VARCHAR(24)  PRIMARY KEY,
+  `key`           VARCHAR(24)  NOT NULL UNIQUE,   -- in shop URLs: #/shop?department=<key>
+  name_fr         VARCHAR(60)  NOT NULL,
+  name_ar         VARCHAR(60)  NOT NULL,
+  description_fr  VARCHAR(200) NULL,
+  description_ar  VARCHAR(200) NULL,
+  icon            VARCHAR(20)  NOT NULL,
+  illustration    VARCHAR(20)  NOT NULL,
+  palette         VARCHAR(20)  NOT NULL,
+  new_only        BOOLEAN      NOT NULL DEFAULT FALSE,
+  has_sizes       BOOLEAN      NOT NULL DEFAULT FALSE,
+  has_warranty    BOOLEAN      NOT NULL DEFAULT FALSE,
+  used_word       ENUM('second_hand','occasion') NOT NULL DEFAULT 'second_hand',
+  position        SMALLINT     NOT NULL DEFAULT 0,
+  active          BOOLEAN      NOT NULL DEFAULT TRUE,
+  builtin         BOOLEAN      NOT NULL DEFAULT FALSE,
+  created_by      CHAR(16)     NULL,
+  created_at      INT UNSIGNED NOT NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE categories (
+  id          CHAR(16)     PRIMARY KEY,
+  department  VARCHAR(24)  NOT NULL,
+  `key`       VARCHAR(24)  NOT NULL,
+  name_fr     VARCHAR(60)  NOT NULL,
+  name_ar     VARCHAR(60)  NOT NULL,
+  position    SMALLINT     NOT NULL DEFAULT 0,
+  created_at  INT UNSIGNED NOT NULL,
+  UNIQUE KEY uq_cat (department, `key`),
+  FOREIGN KEY (department) REFERENCES departments(`key`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE types (
   id            VARCHAR(16)  PRIMARY KEY,
   `key`         VARCHAR(16)  NOT NULL UNIQUE,   -- products.kind points here
-  department    ENUM('fashion','appliances','accessories') NOT NULL,
+  department    VARCHAR(24) NOT NULL,
   name_fr       VARCHAR(60)  NOT NULL,
   name_ar       VARCHAR(60)  NOT NULL,
   illustration  VARCHAR(20)  NOT NULL,          -- one of the built-in SVG drawings
@@ -42,7 +75,7 @@ CREATE TABLE types (
 CREATE TABLE brands (
   id          CHAR(16)     PRIMARY KEY,
   name        VARCHAR(60)  NOT NULL,
-  department  ENUM('fashion','appliances','accessories') NOT NULL,
+  department  VARCHAR(24) NOT NULL,
   created_at  INT UNSIGNED NOT NULL,
   UNIQUE KEY uq_brand (department, name)
 ) ENGINE=InnoDB;
@@ -58,7 +91,7 @@ CREATE TABLE products (
   old_price       DECIMAL(10,3) NULL,
   `condition`     ENUM('new','used') NOT NULL,
   grade           ENUM('like_new','very_good','good') NULL,
-  department      ENUM('fashion','appliances','accessories') NOT NULL DEFAULT 'fashion',
+  department      VARCHAR(24) NOT NULL DEFAULT 'fashion',
   category        VARCHAR(20)   NOT NULL,  -- fashion: women/men/kids · appliances: kitchen/laundry/climate/small · accessories: women/men/kids/unisex
   kind            VARCHAR(16)   NOT NULL,  -- types.key
   palette         VARCHAR(20)   NOT NULL DEFAULT 'rose',

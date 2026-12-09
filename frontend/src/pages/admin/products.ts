@@ -1,4 +1,4 @@
-import { api, ApiError, type Brand, type Product, type ProductType } from "../../api";
+import { api, ApiError, type Brand, type Department, type Product, type ProductType } from "../../api";
 import { loc, money, t, tErr } from "../../i18n";
 import type { Key } from "../../i18n/fr";
 import { $, $$, html, mount } from "../../lib/html";
@@ -8,28 +8,30 @@ import { garment, PALETTES } from "../../ui/garment";
 import { icon } from "../../ui/icons";
 import { attachCombobox } from "../../ui/combobox";
 import { toast } from "../../ui/toast";
-import { CATS_BY_DEPT, CLOTHING_SIZES, type Dept, ILLUSTRATIONS_BY_DEPT, NEW_ONLY, SHOE_SIZES } from "../../catalog-meta";
+import { CLOTHING_SIZES, ILLUSTRATIONS, SHOE_SIZES, usedLabel } from "../../catalog-meta";
+import { deptOf } from "../../state";
 import { visual } from "../shop/common";
 import { adminShell, boHead } from "./shell";
 
 const GRADES = ["like_new", "very_good", "good"];
 
-export const fashionAdminPage = (ctx: Ctx) => productsAdminPage(ctx, "fashion");
-export const appliancesAdminPage = (ctx: Ctx) => productsAdminPage(ctx, "appliances");
-export const accessoriesAdminPage = (ctx: Ctx) => productsAdminPage(ctx, "accessories");
+/** #/admin/dept/<key>: one backoffice section per department (Vêtements, Électroménager, …). */
+export const deptAdminPage = (ctx: Ctx) => productsAdminPage(ctx, ctx.params.key);
 
-const usedLabel = (dept: Dept) => (dept === "appliances" ? "cond.used_appliance" : "cond.used");
-
-/** One backoffice section per department: Vêtements or Électroménager. */
-async function productsAdminPage(ctx: Ctx, dept: Dept) {
-  const main = await adminShell(ctx.view, `/admin/${dept}`);
+async function productsAdminPage(ctx: Ctx, key: string) {
+  const main = await adminShell(ctx.view, `/admin/dept/${key}`);
   if (!main) return;
-  const { products } = await api.get<{ products: Product[] }>(`/admin/products?department=${dept}`);
+  const dept = deptOf(key);
+  if (!dept) {
+    mount(main, html`<p class="empty glass">${t("err.not_found")}</p>`);
+    return;
+  }
+  const { products } = await api.get<{ products: Product[] }>(`/admin/products?department=${encodeURIComponent(key)}`);
 
   mount(
     main,
-    html`${boHead(t(`dept.${dept}` as Key), html`<button class="btn primary" id="new">${icon("plus")} ${t("bo.new_product")}</button>`)}
-    <div class="table-wrap glass" tabindex="0" role="region" aria-label="${t(`dept.${dept}` as Key)}">
+    html`${boHead(loc(dept, "name"), html`<button class="btn primary" id="new">${icon("plus")} ${t("bo.new_product")}</button>`)}
+    <div class="table-wrap glass" tabindex="0" role="region" aria-label="${loc(dept, "name")}">
       <table class="table">
         <thead><tr>
           <th scope="col"></th><th scope="col">${t("bo.name")}</th><th scope="col">${t("bo.condition")}</th>
@@ -39,8 +41,8 @@ async function productsAdminPage(ctx: Ctx, dept: Dept) {
           ${products.map(
             (p) => html`<tr>
               <td class="thumb">${visual(p)}</td>
-              <th scope="row">${loc(p, "name")}<small>${t(`cat.${p.category}` as Key)} · ${loc(p, "kind_label")} · ${p.brand}</small></th>
-              <td>${t((p.condition === "used" ? usedLabel(dept) : "cond.new") as Key)}${p.grade ? html`<small>${t(`grade.${p.grade}` as Key)}</small>` : ""}</td>
+              <th scope="row">${loc(p, "name")}<small>${loc(p, "category_label")} · ${loc(p, "kind_label")} · ${p.brand}</small></th>
+              <td>${p.condition === "used" ? usedLabel(dept) : t("cond.new")}${p.grade ? html`<small>${t(`grade.${p.grade}` as Key)}</small>` : ""}</td>
               <td class="num">${money(p.price)}</td>
               <td class="num ${p.stock <= 2 ? "warn" : ""}">${p.stock}</td>
               <td><span class="dot ${p.active ? "ok" : "off"}"></span>${p.active ? t("bo.visible") : t("bo.hidden")}</td>
@@ -67,7 +69,7 @@ async function productsAdminPage(ctx: Ctx, dept: Dept) {
         try {
           await api.del(`/admin/products/${b.dataset.del}`);
           toast(t("bo.deleted"));
-          productsAdminPage(ctx, dept);
+          productsAdminPage(ctx, key);
         } catch (e) {
           toast(tErr((e as ApiError).code), "error");
         }
@@ -75,17 +77,29 @@ async function productsAdminPage(ctx: Ctx, dept: Dept) {
   );
 }
 
-async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
-  const CATS = CATS_BY_DEPT[dept];
+async function openForm(ctx: Ctx, p: Product | null, d: Department) {
+  const dept = d.key;
+  const CATS = d.categories.map((c) => c.key);
+  const catName = (k: string) => {
+    const c = d.categories.find((x) => x.key === k);
+    return c ? loc(c, "name") : k;
+  };
   // Types and brands are managed in the backoffice ("Types & marques").
-  const [{ types }, { brands }] = await Promise.all([
-    api.get<{ types: ProductType[] }>(`/types?department=${dept}`),
-    api.get<{ brands: Brand[] }>(`/admin/brands?department=${dept}`),
+  const [{ types: allTypes }, { brands }] = await Promise.all([
+    api.get<{ types: ProductType[] }>(`/types`),
+    api.get<{ brands: Brand[] }>(`/admin/brands?department=${encodeURIComponent(dept)}`),
   ]);
+  const types = allTypes.filter((ty) => ty.department === dept);
   const typeName = (ty: ProductType) => loc(ty, "name");
-  const newOnly = NEW_ONLY.includes(dept);
-  const hasSizes = dept !== "appliances"; // clothes and accessories (belts, caps, rings…)
-  const hasWarranty = dept !== "fashion"; // appliances and accessories (watches…)
+  /** Drawings are labelled with the built-in type that introduced them (Robe, Lave-linge…). */
+  const drawingName = (k: string) => {
+    const b = allTypes.find((ty) => ty.builtin && ty.key === k);
+    return b ? typeName(b) : k;
+  };
+  // the department's settings (Rayons & catégories) decide which fields the form shows
+  const newOnly = d.new_only;
+  const hasSizes = d.has_sizes;
+  const hasWarranty = d.has_warranty;
   const dlg = $<HTMLDialogElement>("#pdlg", ctx.view)!;
   const sel = (name: string, values: string[], current: string | null | undefined, label: (v: string) => string, allowEmpty = false) =>
     html`<select name="${name}">${allowEmpty ? html`<option value="">—</option>` : ""}${values.map(
@@ -114,9 +128,9 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
       <label>${t("bo.old_price")}<input name="old_price" type="number" min="0" step="0.001" value="${p?.old_price ?? ""}" dir="ltr" /></label>
       ${newOnly
         ? html`<p class="note glass span2">${icon("sparkle")} ${t("bo.new_only")}<input type="hidden" name="condition" value="new" /></p>`
-        : html`<label>${t("bo.condition")}${sel("condition", ["new", "used"], p?.condition ?? "new", (v) => t((v === "used" ? usedLabel(dept) : "cond.new") as Key))}</label>
+        : html`<label>${t("bo.condition")}${sel("condition", ["new", "used"], p?.condition ?? "new", (v) => (v === "used" ? usedLabel(d) : t("cond.new")))}</label>
       <label>${t("bo.grade")}${sel("grade", GRADES, p?.grade, (v) => t(`grade.${v}` as Key), true)}</label>`}
-      <label>${t("bo.category")}${sel("category", CATS, p?.category ?? CATS[0], (v) => t(`cat.${v}` as Key))}</label>
+      <label>${t("bo.category")}${sel("category", CATS, p?.category ?? CATS[0], catName)}</label>
       <div class="kind-field">
         <label for="pkind">${t("bo.kind")}</label>
         <div class="kind-row">
@@ -130,9 +144,8 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
           <label>${t("bo.type_name_fr")}<input id="ptype-fr" maxlength="60" /></label>
           <label>${t("bo.type_name_ar")}<input id="ptype-ar" maxlength="60" dir="rtl" /></label>
           <label class="span2">${t("bo.illustration")}<select id="ptype-illu">
-            ${ILLUSTRATIONS_BY_DEPT[dept].map((k) => {
-              const b = types.find((ty) => ty.key === k);
-              return html`<option value="${k}">${b ? typeName(b) : k}</option>`;
+            ${ILLUSTRATIONS.map((k) => {
+              return html`<option value="${k}">${drawingName(k)}</option>`;
             })}</select></label>
         </div>
         <p class="form-error" id="ptype-err" role="alert"></p>
@@ -169,7 +182,7 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
           <fieldset class="swatches" id="pswatches"><legend>${t("bo.palette")}</legend>
             ${Object.entries(PALETTES).map(
               ([name, [a, b]]) => html`<label class="swatch" title="${name}" style="--a:${a};--b:${b}">
-                <input type="radio" name="palette" value="${name}" ${name === (p?.palette ?? { fashion: "rose", appliances: "steel", accessories: "sand" }[dept]) ? html`checked` : ""} /><span class="sr-only">${name}</span></label>`,
+                <input type="radio" name="palette" value="${name}" ${name === (p?.palette ?? d.palette) ? html`checked` : ""} /><span class="sr-only">${name}</span></label>`,
             )}
           </fieldset>
         </div>

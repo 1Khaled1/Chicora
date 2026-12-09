@@ -1,25 +1,27 @@
-// Single source of truth for the catalogue structure on the frontend.
-// Must match DEPARTMENTS / CATEGORIES_BY_DEPT in backend/app/catalog.py.
-// Product types are not here: they are managed in the backoffice (GET /api/types).
-export type Dept = "fashion" | "appliances" | "accessories";
-export const DEPTS: Dept[] = ["fashion", "appliances", "accessories"];
-/** Departments that only sell new items (no "used" condition, no grade). */
-export const NEW_ONLY: Dept[] = ["accessories"];
+// Catalogue structure on the frontend.
+// Departments (tabs), their categories, product types and brands are data managed in the
+// backoffice: see state.ts (departments) and GET /api/types, /api/admin/brands.
+import type { Department } from "./api";
+import { t } from "./i18n";
+import type { Key } from "./i18n/fr";
 
-export const CATS_BY_DEPT: Record<Dept, string[]> = {
-  fashion: ["women", "men", "kids"],
-  appliances: ["kitchen", "laundry", "climate", "small"],
-  accessories: ["women", "men", "kids", "unisex"],
-};
+export type Dept = string;
 
-/** Built-in SVG drawings a type can use, per department (any of them is allowed). */
-export const ILLUSTRATIONS_BY_DEPT: Record<Dept, string[]> = {
-  fashion: ["tshirt", "shirt", "dress", "jacket", "jeans", "hoodie", "shoes"],
-  appliances: ["fridge", "washer", "dishwasher", "stove", "microwave", "aircon", "vacuum", "blender", "other"],
-  accessories: ["bag", "wallet", "belt", "watch", "sunglasses", "jewelry", "cap", "scarf"],
-};
+/** Every built-in SVG drawing, grouped the way they are offered in pickers. */
+export const ILLUSTRATION_GROUPS: string[][] = [
+  ["tshirt", "shirt", "dress", "jacket", "jeans", "hoodie", "shoes"],
+  ["fridge", "washer", "dishwasher", "stove", "microwave", "aircon", "vacuum", "blender", "other"],
+  ["bag", "wallet", "belt", "watch", "sunglasses", "jewelry", "cap", "scarf"],
+];
+export const ILLUSTRATIONS = ILLUSTRATION_GROUPS.flat();
+
+/** Icons a department can use in the menu. Must match ICONS in backend/app/departments.py. */
+export const DEPT_ICONS = ["hanger", "washer", "watch", "shop", "sparkle", "box", "leaf", "tag", "image", "home", "truck", "bag"];
+export const PALETTE_NAMES = ["rose", "sand", "ink", "olive", "sky", "plum", "steel"];
 
 export const CLOTHING_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 export const SHOE_SIZES = Array.from({ length: 29 }, (_, i) => String(20 + i)); // EU 20 (baby) → 48
 
-export const isDept = (v: string | null): v is Dept => DEPTS.includes(v as Dept);
+/** "Seconde main" or "Occasion", depending on the department. */
+export const usedLabel = (d: Department | undefined) =>
+  t((d?.used_word === "occasion" ? "cond.used_appliance" : "cond.used") as Key);

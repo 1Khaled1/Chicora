@@ -54,13 +54,15 @@ export interface Product {
   old_price: number | null;
   condition: "new" | "used";
   grade: "like_new" | "very_good" | "good" | null;
-  department: "fashion" | "appliances" | "accessories";
+  department: string;
   category: string;
   warranty_months: number | null;
   kind: string;
   kind_label_fr: string;
   kind_label_ar: string;
   illustration: string;
+  category_label_fr: string;
+  category_label_ar: string;
   sizes: string[];
   stock: number;
   image_url: string | null;
@@ -70,9 +72,37 @@ export interface Product {
   created_at: number;
 }
 
+export interface Category {
+  id: string;
+  key: string;
+  name_fr: string;
+  name_ar: string;
+  products?: number;
+}
+
+export interface Department {
+  key: string;
+  name_fr: string;
+  name_ar: string;
+  description_fr: string;
+  description_ar: string;
+  icon: string;
+  illustration: string;
+  palette: string;
+  new_only: boolean;
+  has_sizes: boolean;
+  has_warranty: boolean;
+  used_word: "second_hand" | "occasion";
+  position: number;
+  active: boolean;
+  builtin: boolean;
+  categories: Category[];
+  products?: number;
+}
+
 export interface ProductType {
   key: string;
-  department: "fashion" | "appliances" | "accessories";
+  department: string;
   name_fr: string;
   name_ar: string;
   illustration: string;
@@ -83,7 +113,7 @@ export interface ProductType {
 export interface Brand {
   id: string;
   name: string;
-  department: "fashion" | "appliances" | "accessories";
+  department: string;
 }
 
 export interface Order {

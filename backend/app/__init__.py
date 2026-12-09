@@ -22,12 +22,13 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.store = make_store(app.config)
     seed(app.store, app.config)
 
-    from . import admins, auth, catalog, media, taxonomy
+    from . import admins, auth, catalog, departments, media, taxonomy
     app.register_blueprint(auth.bp)
     app.register_blueprint(admins.bp)
     app.register_blueprint(catalog.bp)
     app.register_blueprint(media.bp)
     app.register_blueprint(taxonomy.bp)
+    app.register_blueprint(departments.bp)
 
     app.before_request(csrf_guard)
     app.before_request(load_current_user)

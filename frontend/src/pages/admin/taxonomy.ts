@@ -1,7 +1,7 @@
 import { api, ApiError, type Brand, type ProductType } from "../../api";
-import { DEPTS, type Dept, ILLUSTRATIONS_BY_DEPT, isDept } from "../../catalog-meta";
+import { ILLUSTRATIONS } from "../../catalog-meta";
+import { adminDepts } from "../../state";
 import { loc, t, tErr } from "../../i18n";
-import type { Key } from "../../i18n/fr";
 import { $, $$, html, mount } from "../../lib/html";
 import { navigate, type Ctx } from "../../router";
 import { garment } from "../../ui/garment";
@@ -13,14 +13,16 @@ import { adminShell, boHead } from "./shell";
 export async function taxonomyPage(ctx: Ctx) {
   const main = await adminShell(ctx.view, "/admin/catalog");
   if (!main) return;
-  const dq = ctx.query.get("department");
-  const dept: Dept = isDept(dq) ? dq : "fashion";
-  const [{ types }, { brands }] = await Promise.all([
-    api.get<{ types: ProductType[] }>(`/types?department=${dept}`),
-    api.get<{ brands: Brand[] }>(`/admin/brands?department=${dept}`),
+  const all = adminDepts();
+  const d = all.find((x) => x.key === ctx.query.get("department")) ?? all[0];
+  const dept = d.key;
+  const [{ types: allTypes }, { brands }] = await Promise.all([
+    api.get<{ types: ProductType[] }>(`/types`),
+    api.get<{ brands: Brand[] }>(`/admin/brands?department=${encodeURIComponent(dept)}`),
   ]);
+  const types = allTypes.filter((ty) => ty.department === dept);
   const builtinName = (k: string) => {
-    const b = types.find((ty) => ty.key === k);
+    const b = allTypes.find((ty) => ty.builtin && ty.key === k);
     return b ? loc(b, "name") : k;
   };
 
@@ -28,8 +30,8 @@ export async function taxonomyPage(ctx: Ctx) {
     main,
     html`${boHead(t("bo.taxonomy"))}
     <div class="seg" role="group" aria-label="${t("shop.department")}">
-      ${DEPTS.map(
-        (d) => html`<a class="seg-btn ${d === dept ? "on" : ""}" href="#/admin/catalog?department=${d}" aria-pressed="${d === dept}">${t(`dept.${d}` as Key)}</a>`,
+      ${all.map(
+        (x) => html`<a class="seg-btn ${x.key === dept ? "on" : ""}" href="#/admin/catalog?department=${x.key}" aria-pressed="${x.key === dept}">${loc(x, "name")}</a>`,
       )}
     </div>
 
@@ -40,14 +42,14 @@ export async function taxonomyPage(ctx: Ctx) {
         <label>${t("bo.type_name_fr")}<input name="name_fr" required maxlength="60" /></label>
         <label>${t("bo.type_name_ar")}<input name="name_ar" required maxlength="60" dir="rtl" /></label>
         <label>${t("bo.illustration")}<select name="illustration">
-          ${ILLUSTRATIONS_BY_DEPT[dept].map((k) => html`<option value="${k}">${builtinName(k)}</option>`)}</select></label>
+          ${ILLUSTRATIONS.map((k) => html`<option value="${k}">${builtinName(k)}</option>`)}</select></label>
         <button class="btn primary" type="submit">${icon("plus")} ${t("bo.create")}</button>
       </form>
       <p class="form-error" id="terr" role="alert"></p>
       <ul class="type-list">
         ${types.map(
           (ty) => html`<li class="type-item">
-            <span class="type-illu">${garment(ty.illustration, { fashion: "rose", appliances: "steel", accessories: "sand" }[dept], "")}</span>
+            <span class="type-illu">${garment(ty.illustration, d.palette, "")}</span>
             <span class="type-names"><b>${ty.name_fr}</b><span dir="rtl">${ty.name_ar}</span>
               <span class="type-meta">${ty.builtin ? html`<span class="pill">${t("bo.builtin")}</span>` : ""}
                 <small class="muted">${t("bo.products_count", { n: ty.products ?? 0 })}</small></span></span>

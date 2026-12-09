@@ -7,30 +7,23 @@ from flask import Blueprint, current_app, g, jsonify, request
 
 from .media import LOCAL_URL_RE, remove_if_orphan
 from .security import error, login_required, new_id, now
+from .departments import PALETTES, active_dept_keys, categories_of, category_labels, get_dept
 from .taxonomy import ensure_brand, type_exists, types_by_key
 
 bp = Blueprint("catalog", __name__, url_prefix="/api")
 
 CONDITIONS = ("new", "used")
-# Two departments (rayons), each with its own categories and illustration types.
-DEPARTMENTS = ("fashion", "appliances", "accessories")
-NEW_ONLY = ("accessories",)  # departments that sell new items only
-CATEGORIES_BY_DEPT = {
-    "fashion": ("women", "men", "kids"),
-    "appliances": ("kitchen", "laundry", "climate", "small"),
-    "accessories": ("women", "men", "kids", "unisex"),
-}
-# Product types (the `kind` field) are managed in the backoffice: see taxonomy.py.
-CATEGORIES = tuple(c for cs in CATEGORIES_BY_DEPT.values() for c in cs)
-PALETTES = ("rose", "sand", "ink", "olive", "sky", "plum", "steel")
+# Departments, their categories (departments.py) and product types (taxonomy.py) are data
+# managed from the backoffice; a department's record says which rules its products follow.
 GRADES = ("like_new", "very_good", "good")  # only for used items
 ORDER_STATUSES = ("pending", "confirmed", "shipped", "delivered", "cancelled")
 PHONE_RE = re.compile(r"^[+\d][\d\s]{7,18}$")
 URL_RE = re.compile(r"^https://[^\s\"'<>]{4,500}$")
 
 
-def _public(p: dict, types: dict | None = None) -> dict:
+def _public(p: dict, types: dict | None = None, cats: dict | None = None) -> dict:
     t = (types if types is not None else types_by_key()).get(p.get("kind")) or {}
+    c = (cats if cats is not None else category_labels()).get((_dept(p), p.get("category"))) or {}
     return {k: p.get(k) for k in (
         "id", "name_fr", "name_ar", "description_fr", "description_ar", "price", "old_price",
         "condition", "grade", "category", "kind", "sizes", "stock", "image_url", "palette", "brand",
@@ -40,6 +33,8 @@ def _public(p: dict, types: dict | None = None) -> dict:
         "kind_label_fr": t.get("name_fr", p.get("kind")),
         "kind_label_ar": t.get("name_ar", p.get("kind")),
         "illustration": t.get("illustration", p.get("kind")),
+        "category_label_fr": c.get("name_fr", p.get("category")),
+        "category_label_ar": c.get("name_ar", p.get("category")),
     }
 
 
@@ -50,16 +45,17 @@ def _dept(p: dict) -> str:
 # ---------------- public ----------------
 @bp.get("/products")
 def list_products():
-    items = [p for p in current_app.store.all("products") if p.get("active")]
+    live = active_dept_keys()  # a hidden department hides its products
+    items = [p for p in current_app.store.all("products") if p.get("active") and _dept(p) in live]
     cond = request.args.get("condition")
     cat = request.args.get("category")
     dept = request.args.get("department")
-    if dept in DEPARTMENTS:
+    if dept:
         items = [p for p in items if _dept(p) == dept]
     q = request.args.get("q", "").strip().lower()[:60]
     if cond in CONDITIONS:
         items = [p for p in items if p["condition"] == cond]
-    if cat in CATEGORIES:
+    if cat:
         items = [p for p in items if p["category"] == cat]
     if q:
         items = [p for p in items if q in " ".join(
@@ -71,14 +67,14 @@ def list_products():
         items.sort(key=lambda p: -p["price"])
     else:
         items.sort(key=lambda p: -p.get("created_at", 0))
-    types = types_by_key()
-    return jsonify({"products": [_public(p, types) for p in items]})
+    types, cats = types_by_key(), category_labels()
+    return jsonify({"products": [_public(p, types, cats) for p in items]})
 
 
 @bp.get("/products/<pid>")
 def get_product(pid):
     p = current_app.store.get("products", pid)
-    if not p or not p.get("active"):
+    if not p or not p.get("active") or _dept(p) not in active_dept_keys():
         return error("not_found", 404)
     return jsonify({"product": _public(p)})
 
@@ -135,9 +131,10 @@ def create_order():
 def _clean_product(body: dict, partial: bool = False, existing: dict | None = None):
     out = {}
     dept = body.get("department") or (_dept(existing) if existing else "fashion")
-    if dept not in DEPARTMENTS:
+    info = get_dept(dept)
+    if not info:
         raise ValueError("invalid_department")
-    if dept in NEW_ONLY:
+    if info.get("new_only"):
         if body.get("condition") not in (None, "", "new"):
             raise ValueError("new_only")
         body = {**body, "condition": "new", "grade": None}  # always new, never graded
@@ -187,7 +184,7 @@ def _clean_product(body: dict, partial: bool = False, existing: dict | None = No
             raise ValueError("invalid_grade")
         out["grade"] = g_
     if "category" in body or not partial:
-        if body.get("category") not in CATEGORIES_BY_DEPT[dept]:
+        if body.get("category") not in {c["key"] for c in categories_of(dept)}:
             raise ValueError("invalid_category")
         out["category"] = body["category"]
     if "kind" in body or not partial:
@@ -208,9 +205,11 @@ def _clean_product(body: dict, partial: bool = False, existing: dict | None = No
             if s and s not in clean:
                 clean.append(s)
         out["sizes"] = clean[:40]  # shoes alone go from 20 to 48 (29 sizes)
-    if dept == "appliances":
-        out["sizes"] = []  # no sizes for appliances
+    if not info.get("has_sizes"):
+        out["sizes"] = []
 
+    if not info.get("has_warranty"):
+        body = {**body, "warranty_months": None}
     if "warranty_months" in body or not partial:
         w = body.get("warranty_months")
         if w in (None, ""):
@@ -237,10 +236,10 @@ def _clean_product(body: dict, partial: bool = False, existing: dict | None = No
 def admin_products():
     items = sorted(current_app.store.all("products"), key=lambda p: -p.get("created_at", 0))
     dept = request.args.get("department")
-    if dept in DEPARTMENTS:
+    if dept:
         items = [p for p in items if _dept(p) == dept]
-    types = types_by_key()
-    return jsonify({"products": [dict(_public(p, types), active=p.get("active")) for p in items]})
+    types, cats = types_by_key(), category_labels()
+    return jsonify({"products": [dict(_public(p, types, cats), active=p.get("active")) for p in items]})
 
 
 @bp.post("/admin/products")
@@ -317,7 +316,6 @@ def admin_stats():
         "orders_pending": sum(1 for o in orders if o["status"] == "pending"),
         "revenue": round(sum(o["total"] for o in orders if o["status"] != "cancelled"), 3),
         "admins": len(s.all("users")),
-        "fashion": sum(1 for p in products if _dept(p) == "fashion"),
-        "appliances": sum(1 for p in products if _dept(p) == "appliances"),
-        "accessories": sum(1 for p in products if _dept(p) == "accessories"),
+        "departments": {d["key"]: sum(1 for p in products if _dept(p) == d["key"])
+                        for d in s.all("departments")},
     })

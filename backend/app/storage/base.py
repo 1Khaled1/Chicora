@@ -11,7 +11,8 @@ from typing import Any, Optional
 
 Record = dict[str, Any]
 
-COLLECTIONS = ("users", "products", "orders", "reset_tokens", "types", "brands")
+COLLECTIONS = ("users", "products", "orders", "reset_tokens", "types", "brands", "departments",
+               "categories")
 
 
 class Store(ABC):

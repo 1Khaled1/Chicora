@@ -1,15 +1,16 @@
 import { api, type Product } from "../../api";
-import { t, tErr } from "../../i18n";
+import { loc, t, tErr } from "../../i18n";
 import type { Key } from "../../i18n/fr";
 import { $, html, mount } from "../../lib/html";
 import type { Ctx } from "../../router";
 import { icon } from "../../ui/icons";
-import { CATS_BY_DEPT, DEPTS, isDept, NEW_ONLY } from "../../catalog-meta";
+import { usedLabel } from "../../catalog-meta";
+import { deptOf, depts } from "../../state";
 import { productCard } from "./common";
 
 export async function catalogPage({ view, query }: Ctx) {
-  const dq = query.get("department");
-  const department = isDept(dq) ? dq : "";
+  const dept = deptOf(query.get("department"));
+  const department = dept?.key ?? "";
   const condition = query.get("condition") || "";
   const category = query.get("category") || "";
   const sort = query.get("sort") || "new";
@@ -25,25 +26,25 @@ export async function catalogPage({ view, query }: Ctx) {
   mount(
     view,
     html`<div class="page-head">
-        <h1>${department ? t(`dept.${department}` as Key) : condition ? t(`cond.${condition}` as Key) : t("shop.title")}</h1>
+        <h1>${dept ? loc(dept, "name") : condition ? t(`cond.${condition}` as Key) : t("shop.title")}</h1>
         <p class="muted" id="count"></p>
       </div>
       <div class="filters glass">
         <div class="seg" role="group" aria-label="${t("shop.department")}">
-          ${["", ...DEPTS].map(
-            (d) => html`<a class="seg-btn ${d === department ? "on" : ""}" href="${link({ department: d, category: "" })}" aria-pressed="${d === department}">
-              ${d ? t(`dept.${d}` as Key) : t("shop.all")}</a>`,
+          <a class="seg-btn ${!department ? "on" : ""}" href="${link({ department: "", category: "" })}" aria-pressed="${!department}">${t("shop.all")}</a>
+          ${depts().map(
+            (d) => html`<a class="seg-btn ${d.key === department ? "on" : ""}" href="${link({ department: d.key, category: "" })}" aria-pressed="${d.key === department}">${loc(d, "name")}</a>`,
           )}
         </div>
-        <div class="seg" role="group" aria-label="${t("bo.condition")}" ${department && NEW_ONLY.includes(department) ? html`hidden` : ""}>
+        <div class="seg" role="group" aria-label="${t("bo.condition")}" ${dept?.new_only ? html`hidden` : ""}>
           ${["", "new", "used"].map(
             (c) => html`<a class="seg-btn ${c === condition ? "on" : ""}" href="${link({ condition: c })}" aria-pressed="${c === condition}">
-              ${c ? t((c === "used" && department === "appliances" ? "cond.used_appliance" : `cond.${c}`) as Key) : t("shop.all")}</a>`,
+              ${c === "used" ? usedLabel(dept) : c ? t(`cond.${c}` as Key) : t("shop.all")}</a>`,
           )}
         </div>
         <div class="chips" role="group" aria-label="${t("shop.category")}">
-          ${(department ? CATS_BY_DEPT[department] : []).map(
-            (c) => html`<a class="chip ${c === category ? "on" : ""}" href="${link({ category: c === category ? "" : c })}" aria-pressed="${c === category}">${t(`cat.${c}` as Key)}</a>`,
+          ${(dept?.categories ?? []).map(
+            (c) => html`<a class="chip ${c.key === category ? "on" : ""}" href="${link({ category: c.key === category ? "" : c.key })}" aria-pressed="${c.key === category}">${loc(c, "name")}</a>`,
           )}
         </div>
         <form class="search" id="search" role="search">

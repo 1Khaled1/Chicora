@@ -1,4 +1,29 @@
-import { api, type User } from "./api";
+import { api, type Department, type User } from "./api";
+
+// ---------- departments (shop tabs), managed in the backoffice ----------
+let departments: Department[] = [];
+let adminDepartments: Department[] = [];
+
+/** Active departments, in menu order. Loaded at boot and after every backoffice change. */
+export const depts = () => departments;
+export const deptOf = (key: string | null | undefined) =>
+  departments.find((d) => d.key === key) ?? adminDepartments.find((d) => d.key === key);
+
+export async function loadDepartments(): Promise<Department[]> {
+  try {
+    departments = (await api.get<{ departments: Department[] }>("/departments")).departments;
+  } catch {
+    /* keep the previous list */
+  }
+  return departments;
+}
+
+/** All departments including hidden ones, with product counts (backoffice only). */
+export const adminDepts = () => adminDepartments;
+export async function loadAdminDepartments(): Promise<Department[]> {
+  adminDepartments = (await api.get<{ departments: Department[] }>("/admin/departments")).departments;
+  return adminDepartments;
+}
 
 // ---------- auth ----------
 let user: User | null = null;

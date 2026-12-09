@@ -1,14 +1,13 @@
-import { lang, setLang, t } from "../i18n";
+import { lang, loc, setLang, t } from "../i18n";
 import { $, $$, html, mount } from "../lib/html";
 import { currentPath, render } from "../router";
-import { cartCount, currentUser } from "../state";
+import { cartCount, currentUser, depts } from "../state";
 import { icon, logoMark } from "./icons";
 
 const links = () => [
   { href: "#/", label: t("nav.home"), ic: "home" },
-  { href: "#/shop?department=fashion", label: t("nav.fashion"), ic: "hanger" },
-  { href: "#/shop?department=appliances", label: t("nav.appliances"), ic: "washer" },
-  { href: "#/shop?department=accessories", label: t("nav.accessories"), ic: "watch" },
+  // one tab per department, as configured in the backoffice (Rayons & catégories)
+  ...depts().map((d) => ({ href: `#/shop?department=${d.key}`, label: loc(d, "name"), ic: d.icon })),
   { href: "#/shop?condition=new", label: t("nav.new"), ic: "sparkle" },
   { href: "#/shop?condition=used", label: t("nav.used"), ic: "recycle" },
 ];
@@ -71,7 +70,25 @@ export function renderShell() {
   $("#menu-open")!.onclick = openDrawer;
   $$("[data-close]", $("#drawer")!).forEach((el) => el.addEventListener("click", closeDrawer));
   markActive(currentPath());
+  fitNav();
 }
+
+/** With many departments the menu may not fit: fall back to the hamburger instead of wrapping. */
+function fitNav() {
+  const header = $("#header")!;
+  header.classList.remove("nav-tight", "nav-compact");
+  const nav = $(".top-nav", header);
+  const overflows = () => !!nav && nav.scrollWidth > nav.clientWidth + 1;
+  if (!overflows()) return;
+  header.classList.add("nav-tight"); // 1) drop the tagline, tighter links
+  if (overflows()) header.classList.add("nav-compact"); // 2) hamburger
+}
+let fitTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(fitTimer);
+  fitTimer = window.setTimeout(fitNav, 80);
+});
+document.fonts?.ready.then(fitNav);
 
 function openDrawer() {
   const d = $("#drawer")!;

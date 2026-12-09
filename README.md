@@ -64,6 +64,11 @@ On the free plan, data resets whenever the service restarts (see VISION.md, *Kno
 | GET/POST/PUT/DELETE | `/api/admin/products[/<id>]` | signed in |
 | POST | `/api/admin/uploads` (multipart `file`) → `{url}` | signed in |
 | GET | `/uploads/<name>` | public |
+| GET | `/api/departments` (active, with categories) | public |
+| GET/POST | `/api/admin/departments` | signed in |
+| PATCH/DELETE | `/api/admin/departments/<key>` (`move: -1/1`, `active`) | signed in |
+| POST | `/api/admin/departments/<key>/categories` | signed in |
+| PATCH/DELETE | `/api/admin/categories/<id>` | signed in |
 | GET | `/api/types?department=` | public |
 | POST/PATCH/DELETE | `/api/admin/types[/<key>]` | signed in |
 | GET/POST/DELETE | `/api/admin/brands[/<id>]` | signed in |

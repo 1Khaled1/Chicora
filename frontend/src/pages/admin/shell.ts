@@ -1,8 +1,8 @@
 import { api } from "../../api";
-import { t } from "../../i18n";
+import { loc, t } from "../../i18n";
 import { $, html, mount, type SafeHtml } from "../../lib/html";
 import { navigate } from "../../router";
-import { currentUser, loadUser, setUser } from "../../state";
+import { currentUser, loadAdminDepartments, loadUser, setUser } from "../../state";
 import { icon } from "../../ui/icons";
 import { renderShell } from "../../ui/layout";
 
@@ -18,11 +18,11 @@ export async function adminShell(view: HTMLElement, active: string, opts: { supe
     navigate("/admin");
     return null;
   }
+  const departments = await loadAdminDepartments(); // includes hidden departments
   const items: [string, string, string][] = [
     ["/admin", "dashboard", t("bo.dashboard")],
-    ["/admin/fashion", "hanger", t("dept.fashion")],
-    ["/admin/appliances", "washer", t("dept.appliances")],
-    ["/admin/accessories", "watch", t("dept.accessories")],
+    ...departments.map((d) => [`/admin/dept/${d.key}`, d.icon, loc(d, "name")] as [string, string, string]),
+    ["/admin/departments", "shop", t("bo.departments")],
     ["/admin/catalog", "tag", t("bo.taxonomy")],
     ["/admin/orders", "receipt", t("bo.orders")],
     ...(user.role === "superadmin" ? ([["/admin/admins", "shield", t("bo.admins")]] as [string, string, string][]) : []),

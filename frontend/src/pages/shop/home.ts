@@ -1,10 +1,10 @@
 import { api, type Product } from "../../api";
-import { t } from "../../i18n";
+import { loc, t } from "../../i18n";
 import { html, mount } from "../../lib/html";
 import type { Ctx } from "../../router";
-import type { Key } from "../../i18n/fr";
 import { garment } from "../../ui/garment";
 import { icon } from "../../ui/icons";
+import { depts } from "../../state";
 import { productCard } from "./common";
 
 export async function homePage({ view }: Ctx) {
@@ -31,19 +31,15 @@ export async function homePage({ view }: Ctx) {
       <section>
         <h2 class="section-title">${t("home.depts")}</h2>
         <div class="depts">
-          ${[
-            ["fashion", "hanger", "dress", "rose", "home.dept_fashion_d"],
-            ["appliances", "washer", "washer", "steel", "home.dept_appliances_d"],
-            ["accessories", "watch", "watch", "sand", "home.dept_accessories_d"],
-          ].map(
-            ([d, ic, kind, pal, desc]) => html`<a class="dept-card glass" href="#/shop?department=${d}">
+          ${depts().map(
+            (d) => html`<a class="dept-card glass" href="#/shop?department=${d.key}">
               <div class="dept-text">
-                <span class="why-ic">${icon(ic)}</span>
-                <h3>${t(`dept.${d}` as Key)}</h3>
-                <p>${t(desc as Key)}</p>
+                <span class="why-ic">${icon(d.icon)}</span>
+                <h3>${loc(d, "name")}</h3>
+                <p>${loc(d, "description")}</p>
                 <span class="link">${t("home.explore")} ${icon("arrow", "flip-rtl")}</span>
               </div>
-              <div class="dept-illu">${garment(kind, pal, "")}</div>
+              <div class="dept-illu">${garment(d.illustration, d.palette, "")}</div>
             </a>`,
           )}
         </div>

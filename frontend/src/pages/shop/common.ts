@@ -2,6 +2,8 @@ import type { Product } from "../../api";
 import { loc, money, t } from "../../i18n";
 import type { Key } from "../../i18n/fr";
 import { html, type SafeHtml } from "../../lib/html";
+import { usedLabel } from "../../catalog-meta";
+import { deptOf } from "../../state";
 import { garment } from "../../ui/garment";
 
 export function visual(p: Product, cls = ""): SafeHtml {
@@ -13,7 +15,7 @@ export function visual(p: Product, cls = ""): SafeHtml {
 
 export function conditionBadge(p: Product): SafeHtml {
   return p.condition === "used"
-    ? html`<span class="tag tag-used">${t(p.department === "appliances" ? "cond.used_appliance" : "cond.used")}${p.grade ? html` · ${t(`grade.${p.grade}` as Key)}` : ""}</span>`
+    ? html`<span class="tag tag-used">${usedLabel(deptOf(p.department))}${p.grade ? html` · ${t(`grade.${p.grade}` as Key)}` : ""}</span>`
     : html`<span class="tag tag-new">${t("cond.new")}</span>`;
 }
 

@@ -5,7 +5,8 @@ import { accountPage } from "./pages/admin/account";
 import { adminsPage } from "./pages/admin/admins";
 import { dashboardPage } from "./pages/admin/dashboard";
 import { ordersAdminPage } from "./pages/admin/orders";
-import { accessoriesAdminPage, appliancesAdminPage, fashionAdminPage } from "./pages/admin/products";
+import { departmentsPage } from "./pages/admin/departments";
+import { deptAdminPage } from "./pages/admin/products";
 import { taxonomyPage } from "./pages/admin/taxonomy";
 import { loginPage } from "./pages/auth/login";
 import { resetPage } from "./pages/auth/reset";
@@ -13,8 +14,8 @@ import { cartPage } from "./pages/shop/cart";
 import { catalogPage } from "./pages/shop/catalog";
 import { homePage } from "./pages/shop/home";
 import { productPage } from "./pages/shop/product";
-import { fallback, onRendered, route, startRouter } from "./router";
-import { loadUser } from "./state";
+import { fallback, navigate, onRendered, route, startRouter } from "./router";
+import { loadDepartments, loadUser } from "./state";
 import { icon } from "./ui/icons";
 import { closeDrawer, markActive, renderShell } from "./ui/layout";
 
@@ -27,10 +28,11 @@ route("/cart", cartPage);
 route("/login", loginPage);
 route("/reset-password", resetPage);
 route("/admin", dashboardPage);
-route("/admin/fashion", fashionAdminPage);
-route("/admin/appliances", appliancesAdminPage);
-route("/admin/accessories", accessoriesAdminPage);
-route("/admin/products", fashionAdminPage); // old link
+route("/admin/dept/:key", deptAdminPage);
+route("/admin/departments", departmentsPage);
+// old links from before departments became data
+for (const k of ["fashion", "appliances", "accessories"]) route(`/admin/${k}`, () => navigate(`/admin/dept/${k}`));
+route("/admin/products", () => navigate("/admin/dept/fashion"));
 route("/admin/catalog", taxonomyPage);
 route("/admin/orders", ordersAdminPage);
 route("/admin/admins", adminsPage);
@@ -51,7 +53,7 @@ document.querySelector(".skip")?.addEventListener("click", (e) => {
 });
 
 (async () => {
-  await loadUser();
+  await Promise.all([loadUser(), loadDepartments()]);
   renderShell();
   startRouter();
 })();

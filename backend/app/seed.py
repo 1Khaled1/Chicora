@@ -5,6 +5,7 @@ import logging
 import secrets
 
 from .security import hash_password, new_id, now
+from .departments import seed_departments
 from .taxonomy import seed_taxonomy
 
 log = logging.getLogger("chicora")
@@ -44,6 +45,7 @@ DEMO_APPLIANCES = [
 
 
 def seed(store, config) -> None:
+    seed_departments(store)
     seed_taxonomy(store)
     if not store.all("users"):
         password = config["BOOTSTRAP_ADMIN_PASSWORD"]

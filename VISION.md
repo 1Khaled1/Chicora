@@ -8,8 +8,9 @@
 
 ## 1. What Chicora is
 
-Chicora is an online shop for Tunisia with three departments (*rayons*), with cash on
-delivery. The first two sell **new** and **hand-checked second-hand / occasion** items side
+Chicora is an online shop for Tunisia organised in departments (*rayons*, one tab each),
+with cash on delivery. Departments and their categories are managed from the backoffice
+(*Rayons & catégories*), so new tabs can be added without code. It started with three. The first two sell **new** and **hand-checked second-hand / occasion** items side
 by side:
 
 - **Vêtements** — clothes, shoes and accessories (sizes XS–XXL, shoes EU 20–48).
@@ -65,6 +66,7 @@ backend/
   app/catalog.py    public catalogue, orders, backoffice CRUD + stats
   app/media.py      photo upload (JPEG/PNG/WebP, 5 MB) and /uploads/<name>
   app/taxonomy.py   product types and brand suggestions (built-ins seeded on first boot)
+  app/departments.py departments (shop tabs) + categories, with per-department rules
   app/storage/      Store interface · JsonStore (now) · MariaDBStore (Phase 2)
   sql/schema.sql    MariaDB schema, ready for Phase 2
 Dockerfile          builds the frontend, then serves it from Flask
@@ -99,6 +101,7 @@ over. Email delivery is Phase 3.
 - [x] Électroménager department (new + occasion): shop filter, home cards, own backoffice section, warranty field, SVG illustrations
 - [x] Product types managed in the backoffice (create from the product form or *Types & marques*, FR + AR names, SVG drawing); brand suggestions pre-filled (Nike, Adidas, Chanel, Samsung, Bosch…) and auto-extended
 - [x] Accessoires department, new items only (enforced by the API; no Neuf/Occasion switch in the shop)
+- [x] Departments and categories managed in the backoffice (*Rayons & catégories*): create a tab with its icon, drawing, colour and rules (new only, sizes, warranty, "Seconde main"/"Occasion"), reorder, hide, delete when empty; add/remove categories
 - [x] Backend tests (`backend/tests`)
 - [x] Docker image + Render web service
 - [ ] Set a custom domain (optional)
@@ -131,6 +134,7 @@ over. Email delivery is Phase 3.
 | 2026-12-09 | One `products` collection with a `department` field (`fashion` / `appliances`) | Same cart, orders, photos and backoffice code for both; categories and types are validated per department (`CATEGORIES_BY_DEPT`, `KINDS_BY_DEPT` in `catalog.py`, mirrored in `frontend/src/catalog-meta.ts`). Products saved before the change count as `fashion`. |
 | 2026-12-09 | Types and brands are data, not code | Admins can add a type without a deploy. A custom type reuses one of the built-in drawings and inherits its behaviour (e.g. the shoe drawing gives EU 20–48 sizes). Brands stay free text on the product; the list is only suggestions, extended automatically when a new brand is saved. |
 | 2026-12-09 | Accessoires is its own department and new-only | Bags and scarves moved out of *Vêtements › Accessoires* (that category was removed) so the same items are not listed twice. `NEW_ONLY` in `catalog.py` forces `condition = new` server-side. |
+| 2026-12-09 | Departments and categories are data (`departments`, `categories` collections) | The owner adds tabs like *Accessoires* from the backoffice. Each department record carries its rules (`new_only`, `has_sizes`, `has_warranty`, `used_word`) which the API enforces and the product form follows. A new department starts with one category and one generic type so it is usable at once. Deleting is refused while products exist; hiding is the safe alternative. The shop menu falls back to the hamburger when the tabs no longer fit. |
 | 2026-12-09 | gunicorn with 1 worker | JSON store and login throttle live in one process. Revisit in Phase 2. |
 
 ## 7. Known limits (Phase 1)
@@ -172,3 +176,6 @@ over. Email delivery is Phase 3.
   switch), home card, backoffice section, 8 built-in types with drawings, 47 accessory
   brands, 6 demo items. Bags/scarves moved there from Vêtements. Header switches to the
   hamburger below 1060px so the six links never wrap.
+- **2026-12-09** — *Rayons & catégories* page: departments (shop tabs) and their categories
+  are now data managed in the backoffice. Menu, shop filters, home cards, backoffice menu
+  and dashboard are built from it. Old `#/admin/fashion`-style links redirect.
