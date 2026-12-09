@@ -20,7 +20,8 @@ export async function adminShell(view: HTMLElement, active: string, opts: { supe
   }
   const items: [string, string, string][] = [
     ["/admin", "dashboard", t("bo.dashboard")],
-    ["/admin/products", "box", t("bo.products")],
+    ["/admin/fashion", "hanger", t("dept.fashion")],
+    ["/admin/appliances", "washer", t("dept.appliances")],
     ["/admin/orders", "receipt", t("bo.orders")],
     ...(user.role === "superadmin" ? ([["/admin/admins", "shield", t("bo.admins")]] as [string, string, string][]) : []),
     ["/admin/account", "key", t("bo.account")],

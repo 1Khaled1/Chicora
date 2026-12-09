@@ -54,7 +54,9 @@ export interface Product {
   old_price: number | null;
   condition: "new" | "used";
   grade: "like_new" | "very_good" | "good" | null;
-  category: "women" | "men" | "kids" | "accessories";
+  department: "fashion" | "appliances";
+  category: string;
+  warranty_months: number | null;
   kind: string;
   sizes: string[];
   stock: number;

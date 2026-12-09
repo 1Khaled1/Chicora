@@ -28,7 +28,7 @@ def login(c, email=ADMIN[0], pw=ADMIN[1]):
 def test_health_and_catalogue(client):
     assert client.get("/api/health").json["status"] == "ok"
     products = client.get("/api/products").json["products"]
-    assert len(products) == 10
+    assert len(products) == 17  # 10 clothes + 7 appliances
     used = client.get("/api/products?condition=used").json["products"]
     assert used and all(p["condition"] == "used" for p in used)
 
@@ -174,3 +174,32 @@ def test_shoe_sizes_kept_in_full(client):
             "category": "kids", "kind": "shoes", "sizes": shoes + ["20", " "]}
     r = client.post("/api/admin/products", json=body, headers=H)
     assert r.status_code == 201 and r.json["product"]["sizes"] == shoes  # 29 sizes, no dupes/blanks
+
+
+def test_appliances_department(client):
+    all_ = client.get("/api/products").json["products"]
+    apps = client.get("/api/products?department=appliances").json["products"]
+    assert len(all_) == 17 and len(apps) == 7
+    assert all(p["department"] == "appliances" and p["sizes"] == [] for p in apps)
+    assert client.get("/api/products?department=appliances&category=laundry").json["products"]
+
+    login(client)
+    base = {"department": "appliances", "name_fr": "Four", "name_ar": "فرن", "price": 300,
+            "stock": 1, "condition": "used", "grade": "good", "kind": "stove",
+            "category": "kitchen", "sizes": ["M"], "warranty_months": "6",
+            "description_fr": "Testé.", "image_url": "https://example.com/f.jpg"}
+    r = client.post("/api/admin/products", json=base, headers=H)
+    assert r.status_code == 201
+    p = r.json["product"]
+    assert p["sizes"] == [] and p["warranty_months"] == 6 and p["department"] == "appliances"
+    # a fashion category/type is refused in the appliances department and vice versa
+    assert client.post("/api/admin/products", json={**base, "category": "women"},
+                       headers=H).json["error"] == "invalid_category"
+    assert client.post("/api/admin/products", json={**base, "department": "fashion"},
+                       headers=H).json["error"] == "invalid_category"
+    assert client.post("/api/admin/products", json={**base, "department": "food"},
+                       headers=H).json["error"] == "invalid_department"
+    admin_list = client.get("/api/admin/products?department=fashion").json["products"]
+    assert admin_list and all(x["department"] == "fashion" for x in admin_list)
+    stats = client.get("/api/admin/stats").json
+    assert stats["appliances"] == 8 and stats["fashion"] == 10

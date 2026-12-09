@@ -8,12 +8,18 @@
 
 ## 1. What Chicora is
 
-Chicora is an online clothing shop for Tunisia that sells **new pieces** (the Chicora
-collection) and **hand-checked second-hand pieces** side by side, with cash on delivery.
+Chicora is an online shop for Tunisia with two departments (*rayons*), each selling **new**
+and **hand-checked second-hand / occasion** items side by side, with cash on delivery:
+
+- **Vêtements** — clothes, shoes and accessories (sizes XS–XXL, shoes EU 20–48).
+- **Électroménager** — fridges, washing machines, dishwashers, cookers, microwaves, air
+  conditioners, small appliances (optional warranty in months, no sizes).
+
 It has two faces:
 
 - **Storefront** — browse, filter new / used, product page, cart, order.
-- **Backoffice** — products, orders, and administrator accounts.
+- **Backoffice** — one section per department (Vêtements, Électroménager), orders, and
+  administrator accounts.
 
 **Live (Phase 1):** https://chicora-a3ee.onrender.com · backoffice: https://chicora-a3ee.onrender.com/#/login
 (Render free web service `chicora`, Frankfurt, auto-deploys branch `claude/upbeat-feynman-rrswti`.)
@@ -86,6 +92,7 @@ over. Email delivery is Phase 3.
 - [x] Backoffice: dashboard, products CRUD, orders status
 - [x] Product photos: upload from the backoffice (resized in the browser), or an https link, or an SVG illustration in a chosen colour
 - [x] Size picker: clothing XS · S · M · L · XL · XXL, shoes EU 20 → 48 (baby to adult), plus free sizes (jeans 36, kids 6A)
+- [x] Électroménager department (new + occasion): shop filter, home cards, own backoffice section, warranty field, SVG illustrations
 - [x] Backend tests (`backend/tests`)
 - [x] Docker image + Render web service
 - [ ] Set a custom domain (optional)
@@ -115,6 +122,7 @@ over. Email delivery is Phase 3.
 | 2026-12-09 | Reset links instead of emails | No email provider yet; links are single-use, hashed at rest, 1-hour expiry. |
 | 2026-12-09 | Drop Liquid Glass, Three.js and dark mode; static light theme in a Cloudflare-style palette | Owner asked for the simplest possible look, light mode only, no moving background. JS bundle went from ~520 kB to ~57 kB. |
 | 2026-12-09 | Photos: upload, link or illustration, in that order of choice | Real pictures when we have the article, an external link when it is hosted elsewhere, a coloured SVG illustration otherwise. Uploads are resized to 1600px WebP in the browser (smaller, no EXIF/GPS) and checked by their magic bytes on the server; SVG uploads refused. |
+| 2026-12-09 | One `products` collection with a `department` field (`fashion` / `appliances`) | Same cart, orders, photos and backoffice code for both; categories and types are validated per department (`CATEGORIES_BY_DEPT`, `KINDS_BY_DEPT` in `catalog.py`, mirrored in `frontend/src/catalog-meta.ts`). Products saved before the change count as `fashion`. |
 | 2026-12-09 | gunicorn with 1 worker | JSON store and login throttle live in one process. Revisit in Phase 2. |
 
 ## 7. Known limits (Phase 1)
@@ -139,3 +147,7 @@ over. Email delivery is Phase 3.
   external link kept as an option, colour swatches for the illustration fallback.
 - **2026-12-09** — Size picker in the product form: clothing XS–XXL, shoe sizes 20–48 when
   the type is *Chaussures*, "other sizes" field kept; shop shows *Pointure* for shoes.
+- **2026-12-09** — New *Électroménager* department (neuf + occasion): nav link, shop filter by
+  department, home "Nos rayons" cards, 9 appliance types with SVG illustrations, warranty
+  field; backoffice split into *Vêtements* and *Électroménager* sections, each with photo
+  upload, link or illustration, and descriptions. 7 demo appliances seeded.

@@ -9,6 +9,8 @@ import { adminShell, boHead } from "./shell";
 interface Stats {
   products: number;
   products_used: number;
+  fashion: number;
+  appliances: number;
   low_stock: number;
   orders_pending: number;
   revenue: number;
@@ -20,6 +22,8 @@ export async function dashboardPage({ view }: Ctx) {
   const s = await api.get<Stats>("/admin/stats");
   const tiles: [string, string, string][] = [
     ["box", t("bo.stat_products"), String(s.products)],
+    ["hanger", t("bo.stat_fashion"), String(s.fashion)],
+    ["washer", t("bo.stat_appliances"), String(s.appliances)],
     ["recycle", t("bo.stat_used"), String(s.products_used)],
     ["receipt", t("bo.stat_orders_pending"), String(s.orders_pending)],
     ["sparkle", t("bo.stat_revenue"), money(s.revenue)],

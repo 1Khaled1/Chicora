@@ -11,9 +11,19 @@ from .security import error, login_required, new_id, now
 bp = Blueprint("catalog", __name__, url_prefix="/api")
 
 CONDITIONS = ("new", "used")
-CATEGORIES = ("women", "men", "kids", "accessories")
-KINDS = ("tshirt", "shirt", "dress", "jacket", "jeans", "hoodie", "bag", "shoes", "scarf")
-PALETTES = ("rose", "sand", "ink", "olive", "sky", "plum")
+# Two departments (rayons), each with its own categories and illustration types.
+DEPARTMENTS = ("fashion", "appliances")
+CATEGORIES_BY_DEPT = {
+    "fashion": ("women", "men", "kids", "accessories"),
+    "appliances": ("kitchen", "laundry", "climate", "small"),
+}
+KINDS_BY_DEPT = {
+    "fashion": ("tshirt", "shirt", "dress", "jacket", "jeans", "hoodie", "bag", "shoes", "scarf"),
+    "appliances": ("fridge", "washer", "dishwasher", "stove", "microwave", "aircon", "vacuum",
+                   "blender", "other"),
+}
+CATEGORIES = tuple(c for cs in CATEGORIES_BY_DEPT.values() for c in cs)
+PALETTES = ("rose", "sand", "ink", "olive", "sky", "plum", "steel")
 GRADES = ("like_new", "very_good", "good")  # only for used items
 ORDER_STATUSES = ("pending", "confirmed", "shipped", "delivered", "cancelled")
 PHONE_RE = re.compile(r"^[+\d][\d\s]{7,18}$")
@@ -24,8 +34,12 @@ def _public(p: dict) -> dict:
     return {k: p.get(k) for k in (
         "id", "name_fr", "name_ar", "description_fr", "description_ar", "price", "old_price",
         "condition", "grade", "category", "kind", "sizes", "stock", "image_url", "palette", "brand",
-        "created_at",
-    )}
+        "warranty_months", "created_at",
+    )} | {"department": p.get("department") or "fashion"}
+
+
+def _dept(p: dict) -> str:
+    return p.get("department") or "fashion"  # records created before the appliances launch
 
 
 # ---------------- public ----------------
@@ -34,6 +48,9 @@ def list_products():
     items = [p for p in current_app.store.all("products") if p.get("active")]
     cond = request.args.get("condition")
     cat = request.args.get("category")
+    dept = request.args.get("department")
+    if dept in DEPARTMENTS:
+        items = [p for p in items if _dept(p) == dept]
     q = request.args.get("q", "").strip().lower()[:60]
     if cond in CONDITIONS:
         items = [p for p in items if p["condition"] == cond]
@@ -109,8 +126,15 @@ def create_order():
 
 
 # ---------------- backoffice ----------------
-def _clean_product(body: dict, partial: bool = False):
+def _clean_product(body: dict, partial: bool = False, existing: dict | None = None):
     out = {}
+    dept = body.get("department") or (_dept(existing) if existing else "fashion")
+    if dept not in DEPARTMENTS:
+        raise ValueError("invalid_department")
+    if "department" in body or not partial:
+        out["department"] = dept
+    if existing and dept != _dept(existing) and not ("category" in body and "kind" in body):
+        raise ValueError("invalid_category")  # moving department needs a new category + type
 
     def text(key, maxlen, required):
         if key in body or not partial:
@@ -153,11 +177,11 @@ def _clean_product(body: dict, partial: bool = False):
             raise ValueError("invalid_grade")
         out["grade"] = g_
     if "category" in body or not partial:
-        if body.get("category") not in CATEGORIES:
+        if body.get("category") not in CATEGORIES_BY_DEPT[dept]:
             raise ValueError("invalid_category")
         out["category"] = body["category"]
     if "kind" in body or not partial:
-        if body.get("kind") not in KINDS:
+        if body.get("kind") not in KINDS_BY_DEPT[dept]:
             raise ValueError("invalid_kind")
         out["kind"] = body["kind"]
     if "palette" in body or not partial:
@@ -174,6 +198,17 @@ def _clean_product(body: dict, partial: bool = False):
             if s and s not in clean:
                 clean.append(s)
         out["sizes"] = clean[:40]  # shoes alone go from 20 to 48 (29 sizes)
+    if dept == "appliances":
+        out["sizes"] = []  # no sizes for appliances
+    if "warranty_months" in body or not partial:
+        w = body.get("warranty_months")
+        if w in (None, ""):
+            out["warranty_months"] = None
+        else:
+            try:
+                out["warranty_months"] = max(0, min(int(w), 120))
+            except (TypeError, ValueError):
+                raise ValueError("invalid_warranty")
     if "image_url" in body or not partial:
         url = str(body.get("image_url", "") or "").strip()
         if url and not (URL_RE.match(url) or LOCAL_URL_RE.match(url)):
@@ -190,6 +225,9 @@ def _clean_product(body: dict, partial: bool = False):
 @login_required
 def admin_products():
     items = sorted(current_app.store.all("products"), key=lambda p: -p.get("created_at", 0))
+    dept = request.args.get("department")
+    if dept in DEPARTMENTS:
+        items = [p for p in items if _dept(p) == dept]
     return jsonify({"products": [dict(_public(p), active=p.get("active")) for p in items]})
 
 
@@ -212,7 +250,7 @@ def admin_update_product(pid):
     if not old:
         return error("not_found", 404)
     try:
-        data = _clean_product(request.get_json(silent=True) or {}, partial=True)
+        data = _clean_product(request.get_json(silent=True) or {}, partial=True, existing=old)
     except ValueError as e:
         return error(str(e))
     data["updated_at"] = now()
@@ -265,4 +303,6 @@ def admin_stats():
         "orders_pending": sum(1 for o in orders if o["status"] == "pending"),
         "revenue": round(sum(o["total"] for o in orders if o["status"] != "cancelled"), 3),
         "admins": len(s.all("users")),
+        "fashion": sum(1 for p in products if _dept(p) == "fashion"),
+        "appliances": sum(1 for p in products if _dept(p) == "appliances"),
     })

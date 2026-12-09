@@ -7,24 +7,27 @@ import type { Ctx } from "../../router";
 import { garment, PALETTES } from "../../ui/garment";
 import { icon } from "../../ui/icons";
 import { toast } from "../../ui/toast";
+import { CATS_BY_DEPT, CLOTHING_SIZES, type Dept, KINDS_BY_DEPT, SHOE_SIZES } from "../../catalog-meta";
 import { visual } from "../shop/common";
 import { adminShell, boHead } from "./shell";
 
-const KINDS = ["tshirt", "shirt", "dress", "jacket", "jeans", "hoodie", "bag", "shoes", "scarf"];
-const CATS = ["women", "men", "kids", "accessories"];
 const GRADES = ["like_new", "very_good", "good"];
-export const CLOTHING_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
-export const SHOE_SIZES = Array.from({ length: 29 }, (_, i) => String(20 + i)); // EU 20 (baby) → 48
 
-export async function productsAdminPage(ctx: Ctx) {
-  const main = await adminShell(ctx.view, "/admin/products");
+export const fashionAdminPage = (ctx: Ctx) => productsAdminPage(ctx, "fashion");
+export const appliancesAdminPage = (ctx: Ctx) => productsAdminPage(ctx, "appliances");
+
+const usedLabel = (dept: Dept) => (dept === "appliances" ? "cond.used_appliance" : "cond.used");
+
+/** One backoffice section per department: Vêtements or Électroménager. */
+async function productsAdminPage(ctx: Ctx, dept: Dept) {
+  const main = await adminShell(ctx.view, `/admin/${dept}`);
   if (!main) return;
-  const { products } = await api.get<{ products: Product[] }>("/admin/products");
+  const { products } = await api.get<{ products: Product[] }>(`/admin/products?department=${dept}`);
 
   mount(
     main,
-    html`${boHead(t("bo.products"), html`<button class="btn primary" id="new">${icon("plus")} ${t("bo.new_product")}</button>`)}
-    <div class="table-wrap glass" tabindex="0" role="region" aria-label="${t("bo.products")}">
+    html`${boHead(t(`dept.${dept}` as Key), html`<button class="btn primary" id="new">${icon("plus")} ${t("bo.new_product")}</button>`)}
+    <div class="table-wrap glass" tabindex="0" role="region" aria-label="${t(`dept.${dept}` as Key)}">
       <table class="table">
         <thead><tr>
           <th scope="col"></th><th scope="col">${t("bo.name")}</th><th scope="col">${t("bo.condition")}</th>
@@ -34,8 +37,8 @@ export async function productsAdminPage(ctx: Ctx) {
           ${products.map(
             (p) => html`<tr>
               <td class="thumb">${visual(p)}</td>
-              <th scope="row">${loc(p, "name")}<small>${t(`cat.${p.category}`)} · ${p.brand}</small></th>
-              <td>${t(`cond.${p.condition}`)}${p.grade ? html`<small>${t(`grade.${p.grade}` as Key)}</small>` : ""}</td>
+              <th scope="row">${loc(p, "name")}<small>${t(`cat.${p.category}` as Key)} · ${t(`kind.${p.kind}` as Key)} · ${p.brand}</small></th>
+              <td>${t((p.condition === "used" ? usedLabel(dept) : "cond.new") as Key)}${p.grade ? html`<small>${t(`grade.${p.grade}` as Key)}</small>` : ""}</td>
               <td class="num">${money(p.price)}</td>
               <td class="num ${p.stock <= 2 ? "warn" : ""}">${p.stock}</td>
               <td><span class="dot ${p.active ? "ok" : "off"}"></span>${p.active ? t("bo.visible") : t("bo.hidden")}</td>
@@ -51,9 +54,9 @@ export async function productsAdminPage(ctx: Ctx) {
     <dialog class="modal glass glass-strong" id="pdlg"></dialog>`,
   );
 
-  $("#new", main)!.onclick = () => openForm(ctx, null);
+  $("#new", main)!.onclick = () => openForm(ctx, null, dept);
   $$<HTMLButtonElement>("[data-edit]", main).forEach(
-    (b) => (b.onclick = () => openForm(ctx, products.find((p) => p.id === b.dataset.edit)!)),
+    (b) => (b.onclick = () => openForm(ctx, products.find((p) => p.id === b.dataset.edit)!, dept)),
   );
   $$<HTMLButtonElement>("[data-del]", main).forEach(
     (b) =>
@@ -62,7 +65,7 @@ export async function productsAdminPage(ctx: Ctx) {
         try {
           await api.del(`/admin/products/${b.dataset.del}`);
           toast(t("bo.deleted"));
-          productsAdminPage(ctx);
+          productsAdminPage(ctx, dept);
         } catch (e) {
           toast(tErr((e as ApiError).code), "error");
         }
@@ -70,7 +73,10 @@ export async function productsAdminPage(ctx: Ctx) {
   );
 }
 
-function openForm(ctx: Ctx, p: Product | null) {
+function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
+  const CATS = CATS_BY_DEPT[dept];
+  const KINDS = KINDS_BY_DEPT[dept];
+  const fashion = dept === "fashion";
   const dlg = $<HTMLDialogElement>("#pdlg", ctx.view)!;
   const sel = (name: string, values: string[], current: string | null | undefined, label: (v: string) => string, allowEmpty = false) =>
     html`<select name="${name}">${allowEmpty ? html`<option value="">—</option>` : ""}${values.map(
@@ -97,13 +103,14 @@ function openForm(ctx: Ctx, p: Product | null) {
       <label class="span2">${t("bo.desc_ar")}<textarea name="description_ar" rows="2" maxlength="2000" dir="rtl">${p?.description_ar ?? ""}</textarea></label>
       <label>${t("bo.price")}<input name="price" type="number" min="0.1" step="0.001" required value="${p?.price ?? ""}" dir="ltr" /></label>
       <label>${t("bo.old_price")}<input name="old_price" type="number" min="0" step="0.001" value="${p?.old_price ?? ""}" dir="ltr" /></label>
-      <label>${t("bo.condition")}${sel("condition", ["new", "used"], p?.condition ?? "new", (v) => t(`cond.${v}` as Key))}</label>
+      <label>${t("bo.condition")}${sel("condition", ["new", "used"], p?.condition ?? "new", (v) => t((v === "used" ? usedLabel(dept) : "cond.new") as Key))}</label>
       <label>${t("bo.grade")}${sel("grade", GRADES, p?.grade, (v) => t(`grade.${v}` as Key), true)}</label>
-      <label>${t("bo.category")}${sel("category", CATS, p?.category ?? "women", (v) => t(`cat.${v}` as Key))}</label>
-      <label>${t("bo.kind")}${sel("kind", KINDS, p?.kind ?? "tshirt", (v) => t(`kind.${v}` as Key))}</label>
+      <label>${t("bo.category")}${sel("category", CATS, p?.category ?? CATS[0], (v) => t(`cat.${v}` as Key))}</label>
+      <label>${t("bo.kind")}${sel("kind", KINDS, p?.kind ?? KINDS[0], (v) => t(`kind.${v}` as Key))}</label>
       <label>${t("bo.stock")}<input name="stock" type="number" min="0" step="1" value="${p?.stock ?? 1}" dir="ltr" /></label>
       <label>${t("bo.brand")}<input name="brand" maxlength="60" value="${p?.brand ?? ""}" /></label>
-      <fieldset class="size-picker span2">
+      ${fashion ? "" : html`<label>${t("bo.warranty")}<input name="warranty_months" type="number" min="0" max="120" step="1" value="${p?.warranty_months ?? ""}" dir="ltr" /></label>`}
+      ${fashion ? html`<fieldset class="size-picker span2">
         <legend id="psizes-legend"></legend>
         <div class="size-tools">
           <button type="button" class="btn sm ghost" id="psizes-all">${t("bo.select_all")}</button>
@@ -112,7 +119,7 @@ function openForm(ctx: Ctx, p: Product | null) {
         </div>
         <div class="size-grid" id="psizes" dir="ltr"></div>
         <label>${t("bo.sizes_extra")}<input id="psizes-extra" maxlength="80" dir="ltr" value="${extraSizes.join(", ")}" /></label>
-      </fieldset>
+      </fieldset>` : ""}
       <fieldset class="photo-field span2">
         <legend>${t("bo.photo")}</legend>
         <div class="photo-preview" id="ppreview" aria-label="${t("bo.preview")}"></div>
@@ -127,7 +134,7 @@ function openForm(ctx: Ctx, p: Product | null) {
           <fieldset class="swatches" id="pswatches"><legend>${t("bo.palette")}</legend>
             ${Object.entries(PALETTES).map(
               ([name, [a, b]]) => html`<label class="swatch" title="${name}" style="--a:${a};--b:${b}">
-                <input type="radio" name="palette" value="${name}" ${name === (p?.palette ?? "rose") ? html`checked` : ""} /><span class="sr-only">${name}</span></label>`,
+                <input type="radio" name="palette" value="${name}" ${name === (p?.palette ?? (fashion ? "rose" : "steel")) ? html`checked` : ""} /><span class="sr-only">${name}</span></label>`,
             )}
           </fieldset>
         </div>
@@ -166,33 +173,35 @@ function openForm(ctx: Ctx, p: Product | null) {
   };
   refresh();
 
-  const sizeGrid = $("#psizes", dlg)!;
   const presets = () => (String(new FormData(form).get("kind")) === "shoes" ? SHOE_SIZES : CLOTHING_SIZES);
-  const renderSizes = () => {
-    const shoes = presets() === SHOE_SIZES;
-    $("#psizes-legend", dlg)!.textContent = t(shoes ? "bo.shoe_sizes" : "bo.sizes");
-    mount(
-      sizeGrid,
-      html`${presets().map(
-        (v) => html`<label class="size-chip"><input type="checkbox" value="${v}" ${chosen.has(v) ? html`checked` : ""} /><span>${v}</span></label>`,
-      )}`,
-    );
-  };
-  renderSizes();
-  sizeGrid.addEventListener("change", (e) => {
-    const box = e.target as HTMLInputElement;
-    if (box.checked) chosen.add(box.value);
-    else chosen.delete(box.value);
-  });
-  $<HTMLSelectElement>("[name=kind]", dlg)!.addEventListener("change", renderSizes);
-  $("#psizes-all", dlg)!.onclick = () => {
-    presets().forEach((v) => chosen.add(v));
+  const sizeGrid = $("#psizes", dlg);
+  if (sizeGrid) {
+    // clothing only: XS–XXL, or EU 20–48 when the type is shoes
+    const renderSizes = () => {
+      $("#psizes-legend", dlg)!.textContent = t(presets() === SHOE_SIZES ? "bo.shoe_sizes" : "bo.sizes");
+      mount(
+        sizeGrid,
+        html`${presets().map(
+          (v) => html`<label class="size-chip"><input type="checkbox" value="${v}" ${chosen.has(v) ? html`checked` : ""} /><span>${v}</span></label>`,
+        )}`,
+      );
+    };
     renderSizes();
-  };
-  $("#psizes-none", dlg)!.onclick = () => {
-    presets().forEach((v) => chosen.delete(v));
-    renderSizes();
-  };
+    sizeGrid.addEventListener("change", (e) => {
+      const box = e.target as HTMLInputElement;
+      if (box.checked) chosen.add(box.value);
+      else chosen.delete(box.value);
+    });
+    $<HTMLSelectElement>("[name=kind]", dlg)!.addEventListener("change", renderSizes);
+    $("#psizes-all", dlg)!.onclick = () => {
+      presets().forEach((v) => chosen.add(v));
+      renderSizes();
+    };
+    $("#psizes-none", dlg)!.onclick = () => {
+      presets().forEach((v) => chosen.delete(v));
+      renderSizes();
+    };
+  }
 
   form.addEventListener("change", (e) => {
     if ((e.target as HTMLElement).id !== "pfile") refresh();
@@ -229,14 +238,19 @@ function openForm(ctx: Ctx, p: Product | null) {
     body.active = fd.has("active");
     body.grade = body.condition === "used" ? body.grade || null : null;
     body.image_url = photo();
-    const extra = $<HTMLInputElement>("#psizes-extra", dlg)!.value.split(/[,\s]+/).filter(Boolean);
-    body.sizes = [...presets().filter((v) => chosen.has(v)), ...extra];
+    body.department = dept;
+    if (sizeGrid) {
+      const extra = $<HTMLInputElement>("#psizes-extra", dlg)!.value.split(/[,\s]+/).filter(Boolean);
+      body.sizes = [...presets().filter((v) => chosen.has(v)), ...extra];
+    } else {
+      body.sizes = [];
+    }
     try {
       if (p) await api.put(`/admin/products/${p.id}`, body);
       else await api.post("/admin/products", body);
       dlg.close();
       toast(t("bo.saved"));
-      productsAdminPage(ctx);
+      productsAdminPage(ctx, dept);
     } catch (err) {
       $(".form-error", form)!.textContent = tErr((err as ApiError).code);
     }

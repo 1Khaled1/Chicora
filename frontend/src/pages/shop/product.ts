@@ -21,15 +21,16 @@ export async function productPage({ view, params }: Ctx) {
 
   mount(
     view,
-    html`<a class="link back" href="#/shop">${icon("back", "flip-rtl")} ${t("product.back")}</a>
+    html`<a class="link back" href="#/shop?department=${p.department}">${icon("back", "flip-rtl")} ${t("product.back")}</a>
     <article class="product-detail">
       <div class="pd-visual glass">${visual(p, "large")}</div>
       <div class="pd-info glass glass-strong">
         ${conditionBadge(p)}
         <h1>${loc(p, "name")}</h1>
-        <p class="pd-meta">${t("product.brand")}: <b>${p.brand || "—"}</b> · ${t(`cat.${p.category}`)} · ${t(`kind.${p.kind}` as Key)}</p>
+        <p class="pd-meta">${t("product.brand")}: <b>${p.brand || "—"}</b> · ${t(`cat.${p.category}` as Key)} · ${t(`kind.${p.kind}` as Key)}</p>
         <div class="pd-price">${priceBlock(p)}</div>
-        <p>${loc(p, "description")}</p>
+        <p class="pd-desc">${loc(p, "description")}</p>
+        ${p.warranty_months ? html`<p class="warranty">${icon("shield")} ${t("product.warranty", { n: p.warranty_months })}</p>` : ""}
         ${p.sizes.length
           ? html`<fieldset class="sizes"><legend>${t(p.kind === "shoes" ? "product.shoe_size" : "product.size")}</legend>
               ${p.sizes.map((s) => html`<button type="button" class="size ${s === size ? "on" : ""}" aria-pressed="${s === size}" data-size="${s}">${s}</button>`)}

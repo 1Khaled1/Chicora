@@ -1619,3 +1619,80 @@ body.in-admin #footer {
   outline: 2px solid var(--orange);
   outline-offset: 2px;
 }
+
+/* ---------- departments ---------- */
+.chips:empty {
+  display: none;
+}
+.section-title {
+  margin-bottom: 14px;
+}
+.depts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.dept-card {
+  display: grid;
+  grid-template-columns: 1fr 150px;
+  align-items: center;
+  gap: 12px;
+  padding: 22px;
+  overflow: hidden;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.dept-card:hover {
+  box-shadow: var(--shadow-hover);
+  border-color: var(--border-strong);
+}
+.dept-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.dept-text h3 {
+  font-size: 1.25rem;
+  margin: 4px 0 0;
+}
+.dept-text p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.dept-illu {
+  height: 160px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-alt);
+  border-radius: var(--radius-sm);
+}
+.dept-illu .garment {
+  height: 140px;
+}
+.warranty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text2);
+  font-weight: 500;
+}
+.warranty .i {
+  color: var(--orange-dark);
+}
+@media (max-width: 640px) {
+  .depts {
+    grid-template-columns: 1fr;
+  }
+  .dept-card {
+    grid-template-columns: 1fr 110px;
+    padding: 16px;
+  }
+  .dept-illu {
+    height: 120px;
+  }
+  .dept-illu .garment {
+    height: 104px;
+  }
+}

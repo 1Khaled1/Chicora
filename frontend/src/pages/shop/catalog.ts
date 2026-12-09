@@ -4,18 +4,19 @@ import type { Key } from "../../i18n/fr";
 import { $, html, mount } from "../../lib/html";
 import type { Ctx } from "../../router";
 import { icon } from "../../ui/icons";
+import { CATS_BY_DEPT, DEPTS, isDept } from "../../catalog-meta";
 import { productCard } from "./common";
 
-const CATS = ["women", "men", "kids", "accessories"] as const;
-
 export async function catalogPage({ view, query }: Ctx) {
+  const dq = query.get("department");
+  const department = isDept(dq) ? dq : "";
   const condition = query.get("condition") || "";
   const category = query.get("category") || "";
   const sort = query.get("sort") || "new";
   const q = query.get("q") || "";
 
   const link = (changes: Record<string, string>) => {
-    const p = new URLSearchParams({ condition, category, sort, q, ...changes });
+    const p = new URLSearchParams({ department, condition, category, sort, q, ...changes });
     [...p.keys()].forEach((k) => !p.get(k) && p.delete(k));
     const s = p.toString();
     return `#/shop${s ? "?" + s : ""}`;
@@ -24,19 +25,25 @@ export async function catalogPage({ view, query }: Ctx) {
   mount(
     view,
     html`<div class="page-head">
-        <h1>${condition ? t(`cond.${condition}` as Key) : t("shop.title")}</h1>
+        <h1>${department ? t(`dept.${department}` as Key) : condition ? t(`cond.${condition}` as Key) : t("shop.title")}</h1>
         <p class="muted" id="count"></p>
       </div>
       <div class="filters glass">
+        <div class="seg" role="group" aria-label="${t("shop.department")}">
+          ${["", ...DEPTS].map(
+            (d) => html`<a class="seg-btn ${d === department ? "on" : ""}" href="${link({ department: d, category: "" })}" aria-pressed="${d === department}">
+              ${d ? t(`dept.${d}` as Key) : t("shop.all")}</a>`,
+          )}
+        </div>
         <div class="seg" role="group" aria-label="${t("bo.condition")}">
           ${["", "new", "used"].map(
             (c) => html`<a class="seg-btn ${c === condition ? "on" : ""}" href="${link({ condition: c })}" aria-pressed="${c === condition}">
-              ${c ? t(`cond.${c}` as Key) : t("shop.all")}</a>`,
+              ${c ? t((c === "used" && department === "appliances" ? "cond.used_appliance" : `cond.${c}`) as Key) : t("shop.all")}</a>`,
           )}
         </div>
         <div class="chips" role="group" aria-label="${t("shop.category")}">
-          ${CATS.map(
-            (c) => html`<a class="chip ${c === category ? "on" : ""}" href="${link({ category: c === category ? "" : c })}" aria-pressed="${c === category}">${t(`cat.${c}`)}</a>`,
+          ${(department ? CATS_BY_DEPT[department] : []).map(
+            (c) => html`<a class="chip ${c === category ? "on" : ""}" href="${link({ category: c === category ? "" : c })}" aria-pressed="${c === category}">${t(`cat.${c}` as Key)}</a>`,
           )}
         </div>
         <form class="search" id="search" role="search">
@@ -62,7 +69,7 @@ export async function catalogPage({ view, query }: Ctx) {
 
   const results = $("#results", view)!;
   try {
-    const qs = new URLSearchParams({ condition, category, sort, q }).toString();
+    const qs = new URLSearchParams({ department, condition, category, sort, q }).toString();
     const { products } = await api.get<{ products: Product[] }>(`/products?${qs}`);
     $("#count", view)!.textContent = t("shop.results", { n: products.length });
     mount(

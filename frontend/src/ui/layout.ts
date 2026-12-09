@@ -6,7 +6,8 @@ import { icon, logoMark } from "./icons";
 
 const links = () => [
   { href: "#/", label: t("nav.home"), ic: "home" },
-  { href: "#/shop", label: t("nav.shop"), ic: "shop" },
+  { href: "#/shop?department=fashion", label: t("nav.fashion"), ic: "hanger" },
+  { href: "#/shop?department=appliances", label: t("nav.appliances"), ic: "washer" },
   { href: "#/shop?condition=new", label: t("nav.new"), ic: "sparkle" },
   { href: "#/shop?condition=used", label: t("nav.used"), ic: "recycle" },
 ];
@@ -96,7 +97,12 @@ export function markActive(path: string) {
   const full = location.hash || "#/";
   $$<HTMLAnchorElement>("[data-link]").forEach((a) => {
     const href = a.getAttribute("href")!;
-    const active = href === full || (href === "#/shop" && path === "/shop" && !full.includes("condition="));
+    // A shop link is active when every filter it sets matches the current URL.
+    const [hp, hq = ""] = href.slice(1).split("?");
+    const cur = new URLSearchParams(full.split("?")[1] || "");
+    const active =
+      href === full ||
+      (hp === path && hp !== "/" && !!hq && [...new URLSearchParams(hq)].every(([k, v]) => cur.get(k) === v));
     a.classList.toggle("active", active);
     if (active) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");

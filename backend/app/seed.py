@@ -22,6 +22,17 @@ DEMO_PRODUCTS = [
     ("Doudoune légère enfant", "سترة منفوخة للأطفال", "jacket", "kids", "used", "like_new", 42.0, 110.0, "olive", ["6A", "8A"], "Kiabi"),
 ]
 
+DEMO_APPLIANCES = [
+    # name_fr, name_ar, kind, category, condition, grade, price, old_price, palette, brand, warranty
+    ("Réfrigérateur combiné 340 L", "ثلاجة مزدوجة 340 لتر", "fridge", "kitchen", "new", None, 1890.0, None, "steel", "Samsung", 24),
+    ("Lave-linge 8 kg", "غسالة 8 كغ", "washer", "laundry", "used", "very_good", 690.0, 1450.0, "steel", "Bosch", 3),
+    ("Cuisinière 4 feux avec four", "طباخة 4 مواقد مع فرن", "stove", "kitchen", "new", None, 980.0, None, "ink", "Condor", 12),
+    ("Micro-ondes 25 L", "فرن ميكروويف 25 لتر", "microwave", "kitchen", "used", "like_new", 160.0, 320.0, "steel", "LG", 3),
+    ("Climatiseur 12000 BTU", "مكيف 12000 وحدة", "aircon", "climate", "new", None, 1590.0, 1790.0, "sky", "Gree", 24),
+    ("Aspirateur sans sac", "مكنسة كهربائية بدون كيس", "vacuum", "small", "used", "good", 120.0, 299.0, "plum", "Philips", None),
+    ("Blender 1,5 L", "خلاط 1.5 لتر", "blender", "small", "new", None, 135.0, None, "olive", "Moulinex", 12),
+]
+
 
 def seed(store, config) -> None:
     if not store.all("users"):
@@ -52,4 +63,19 @@ def seed(store, config) -> None:
                     "قطعة مستعملة تم فحصها وتنظيفها من قبل فريق شيكورا."
                     if cond == "used" else "قطعة جديدة من مجموعة شيكورا."),
                 "image_url": None, "active": True, "created_at": t - i * 3600, "created_by": None,
+                "department": "fashion", "warranty_months": None,
+            })
+        for i, (nfr, nar, kind, cat, cond, grade, price, old, pal, brand, warranty) in enumerate(DEMO_APPLIANCES):
+            store.insert("products", {
+                "id": new_id(), "name_fr": nfr, "name_ar": nar, "kind": kind, "category": cat,
+                "condition": cond, "grade": grade, "price": price, "old_price": old,
+                "palette": pal, "sizes": [], "brand": brand, "department": "appliances",
+                "warranty_months": warranty, "stock": 1 if cond == "used" else 4,
+                "description_fr": (
+                    "Appareil d'occasion testé et nettoyé par l'équipe Chicora."
+                    if cond == "used" else "Appareil neuf, livré dans son emballage d'origine."),
+                "description_ar": (
+                    "جهاز مستعمل تم اختباره وتنظيفه من قبل فريق شيكورا."
+                    if cond == "used" else "جهاز جديد يُسلَّم في علبته الأصلية."),
+                "image_url": None, "active": True, "created_at": t - (i * 3600 + 1800), "created_by": None,
             })

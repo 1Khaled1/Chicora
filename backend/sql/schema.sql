@@ -38,17 +38,19 @@ CREATE TABLE products (
   old_price       DECIMAL(10,3) NULL,
   `condition`     ENUM('new','used') NOT NULL,
   grade           ENUM('like_new','very_good','good') NULL,
-  category        ENUM('women','men','kids','accessories') NOT NULL,
+  department      ENUM('fashion','appliances') NOT NULL DEFAULT 'fashion',
+  category        VARCHAR(20)   NOT NULL,  -- fashion: women/men/kids/accessories · appliances: kitchen/laundry/climate/small
   kind            VARCHAR(20)   NOT NULL,
   palette         VARCHAR(20)   NOT NULL DEFAULT 'rose',
   sizes           JSON          NOT NULL,
   stock           INT UNSIGNED  NOT NULL DEFAULT 0,
+  warranty_months TINYINT UNSIGNED NULL,
   image_url       VARCHAR(500)  NULL,
   active          BOOLEAN       NOT NULL DEFAULT TRUE,
   created_by      CHAR(16)      NULL,
   created_at      INT UNSIGNED  NOT NULL,
   updated_at      INT UNSIGNED  NULL,
-  INDEX idx_catalog (active, `condition`, category)
+  INDEX idx_catalog (active, department, `condition`, category)
 ) ENGINE=InnoDB;
 
 CREATE TABLE orders (
