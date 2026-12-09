@@ -1841,3 +1841,13 @@ body.in-admin #footer {
     grid-template-columns: 1fr;
   }
 }
+
+/* shoe sizes: "from … to …" drop-downs */
+.size-grid.is-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 200px));
+  gap: 12px;
+}
+.size-grid.is-range .hint {
+  grid-column: 1 / -1;
+}

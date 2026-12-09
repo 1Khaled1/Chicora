@@ -142,7 +142,7 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
       ${fashion ? "" : html`<label>${t("bo.warranty")}<input name="warranty_months" type="number" min="0" max="120" step="1" value="${p?.warranty_months ?? ""}" dir="ltr" /></label>`}
       ${fashion ? html`<fieldset class="size-picker span2">
         <legend id="psizes-legend"></legend>
-        <div class="size-tools">
+        <div class="size-tools" id="psizes-tools">
           <button type="button" class="btn sm ghost" id="psizes-all">${t("bo.select_all")}</button>
           <button type="button" class="btn sm ghost" id="psizes-none">${t("bo.clear_sizes")}</button>
           <span class="hint">${t("bo.sizes_hint")}</span>
@@ -249,7 +249,25 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
   if (sizeGrid) {
     // clothing only: XS–XXL, or EU 20–48 when the type is shoes
     const renderSizes = () => {
-      $("#psizes-legend", dlg)!.textContent = t(presets() === SHOE_SIZES ? "bo.shoe_sizes" : "bo.sizes");
+      const shoes = presets() === SHOE_SIZES;
+      $("#psizes-legend", dlg)!.textContent = t(shoes ? "bo.shoe_sizes" : "bo.sizes");
+      $("#psizes-tools", dlg)!.hidden = shoes;
+      sizeGrid.classList.toggle("is-range", shoes);
+      if (shoes) {
+        // Shoes: a "from … to …" pair of drop-downs instead of 29 buttons.
+        const picked = SHOE_SIZES.filter((v) => chosen.has(v));
+        const opts = (current: string | undefined) =>
+          html`<option value="">${t("bo.shoe_none")}</option>${SHOE_SIZES.map(
+            (v) => html`<option value="${v}" ${v === current ? html`selected` : ""}>${v}</option>`,
+          )}`;
+        mount(
+          sizeGrid,
+          html`<label>${t("bo.shoe_from")}<select id="pshoe-from">${opts(picked[0])}</select></label>
+            <label>${t("bo.shoe_to")}<select id="pshoe-to">${opts(picked[picked.length - 1])}</select></label>
+            <p class="hint">${t("bo.shoe_hint")}</p>`,
+        );
+        return;
+      }
       mount(
         sizeGrid,
         html`${presets().map(
@@ -259,9 +277,19 @@ async function openForm(ctx: Ctx, p: Product | null, dept: Dept) {
     };
     renderSizes();
     sizeGrid.addEventListener("change", (e) => {
-      const box = e.target as HTMLInputElement;
-      if (box.checked) chosen.add(box.value);
-      else chosen.delete(box.value);
+      const el = e.target as HTMLInputElement | HTMLSelectElement;
+      if (el instanceof HTMLSelectElement) {
+        // keep the range in order: picking only one end means a single size
+        const from = $<HTMLSelectElement>("#pshoe-from", dlg)!;
+        const to = $<HTMLSelectElement>("#pshoe-to", dlg)!;
+        if (!from.value || !to.value) from.value = to.value = el.value; // one end only → single size
+        if (+from.value > +to.value) [from.value, to.value] = [to.value, from.value]; // 41 → 30 means 30 → 41
+        SHOE_SIZES.forEach((v) => chosen.delete(v));
+        if (from.value) SHOE_SIZES.filter((v) => +v >= +from.value && +v <= +to.value).forEach((v) => chosen.add(v));
+        return;
+      }
+      if (el.checked) chosen.add(el.value);
+      else chosen.delete(el.value);
     });
     $<HTMLSelectElement>("[name=kind]", dlg)!.addEventListener("change", renderSizes);
     $("#psizes-all", dlg)!.onclick = () => {

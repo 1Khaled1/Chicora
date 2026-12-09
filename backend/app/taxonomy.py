@@ -117,7 +117,8 @@ def _names(body: dict):
 def list_types():
     dept = request.args.get("department")
     items = [t for t in current_app.store.all("types") if dept not in DEPARTMENTS or t["department"] == dept]
-    items.sort(key=lambda t: (not t.get("builtin"), t["name_fr"].casefold()))
+    # built-ins in their natural order (T-shirt first), then custom types alphabetically
+    items.sort(key=lambda t: (not t.get("builtin"), "" if t.get("builtin") else t["name_fr"].casefold()))
     counts: dict[str, int] = {}
     if g.get("user"):
         for p in current_app.store.all("products"):

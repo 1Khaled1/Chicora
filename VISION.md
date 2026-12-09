@@ -92,7 +92,7 @@ over. Email delivery is Phase 3.
 - [x] Admin management: create, suspend/reactivate, roles
 - [x] Backoffice: dashboard, products CRUD, orders status
 - [x] Product photos: upload from the backoffice (resized in the browser), or an https link, or an SVG illustration in a chosen colour
-- [x] Size picker: clothing XS · S · M · L · XL · XXL, shoes EU 20 → 48 (baby to adult), plus free sizes (jeans 36, kids 6A)
+- [x] Size picker: clothing XS · S · M · L · XL · XXL (buttons), shoes EU 20 → 48 (baby to adult) as a *from … to …* pair of drop-downs, plus free sizes (jeans 36, kids 6A)
 - [x] Électroménager department (new + occasion): shop filter, home cards, own backoffice section, warranty field, SVG illustrations
 - [x] Product types managed in the backoffice (create from the product form or *Types & marques*, FR + AR names, SVG drawing); brand suggestions pre-filled (Nike, Adidas, Chanel, Samsung, Bosch…) and auto-extended
 - [x] Backend tests (`backend/tests`)
@@ -157,3 +157,5 @@ over. Email delivery is Phase 3.
 - **2026-12-09** — Backoffice *Types & marques* page (per department) and "+ Nouveau type"
   inside the product form; brand field with suggestions (73 fashion, 48 appliance brands
   pre-filled, new brands added on save). Type labels now come from the API.
+- **2026-12-09** — Shoe sizes chosen with two drop-downs (*De la pointure … à la pointure …*)
+  instead of 29 buttons; built-in types keep their natural order (T-shirt first).
