@@ -15,6 +15,9 @@ It has two faces:
 - **Storefront** — browse, filter new / used, product page, cart, order.
 - **Backoffice** — products, orders, and administrator accounts.
 
+**Live (Phase 1):** https://chicora-a3ee.onrender.com · backoffice: https://chicora-a3ee.onrender.com/#/login
+(Render free web service `chicora`, Frankfurt, auto-deploys branch `claude/upbeat-feynman-rrswti`.)
+
 ## 2. Fixed principles (do not break these)
 
 | # | Principle | What it means in practice |
@@ -123,3 +126,5 @@ over. Email delivery is Phase 3.
 - **2026-12-09** — Project bootstrapped: Flask API, Vite/TS SPA, Liquid Glass theme with
   Three.js wallpaper, FR/AR, storefront, backoffice, admin management (create, suspend,
   reset link), logo, Docker + Render deployment, VISION.md.
+- **2026-12-09** — Render web service `chicora` created (free plan, Frankfurt, Docker):
+  https://chicora-a3ee.onrender.com
