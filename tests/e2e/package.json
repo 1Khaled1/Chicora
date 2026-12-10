@@ -1,0 +1,8 @@
+{
+  "name": "chicora-e2e",
+  "private": true,
+  "description": "Browser regression test. Run via scripts/test-all.sh.",
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

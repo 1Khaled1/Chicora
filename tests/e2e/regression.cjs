@@ -1,0 +1,217 @@
+// End-to-end regression test of the whole app (shop + backoffice), in a real browser.
+// Run it with scripts/test-all.sh, which starts a fresh server first.
+// Env: BASE_URL (default http://localhost:5055/), ADMIN_EMAIL, ADMIN_PASSWORD.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+
+const B = process.env.BASE_URL || 'http://localhost:5055/';
+const ADMIN = process.env.ADMIN_EMAIL || 'admin@chicora.tn';
+const PW = process.env.ADMIN_PASSWORD || 'Chicora2026x';
+const PW2 = PW + 'Z9';
+const results = [];
+const check = (name, ok, detail = '') => results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
+
+/** A real 1200×1500 PNG photo, generated so the repo needs no binary fixture. */
+function makePhoto(file, w = 1200, h = 1500, tint = 0) {
+  const row = (y) => { const r = Buffer.alloc(1 + w * 3); for (let x = 0; x < w; x++) { r[1 + x * 3] = (x * 255 / w + tint) & 255; r[2 + x * 3] = (y * 180 / h + 40) & 255; r[3 + x * 3] = 160; } return r; };
+  const raw = Buffer.concat(Array.from({ length: h }, (_, y) => row(y)));
+  const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (buf) => { let c = 0xffffffff; for (const x of buf) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+  return file;
+}
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'chicora-e2e-'));
+const PHOTO = makePhoto(path.join(tmp, 'photo.png'));
+const PHOTO2 = makePhoto(path.join(tmp, 'photo2.png'), 900, 900, 120);
+
+(async () => {
+  const b = await chromium.launch(); const errs = [];
+  const mk = async (o) => {
+    const p = await (await b.newContext(o)).newPage();
+    p.on('pageerror', e => errs.push(e.message));
+    // expected API refusals (4xx) and external image links are not app errors
+    p.on('console', m => m.type() === 'error' && !/status of 4\d\d/.test(m.text()) && (m.location().url || '').startsWith(B) && errs.push(m.text()));
+    return p;
+  };
+  const login = async (p, email, pw) => { await p.goto(B + '#/login'); await p.waitForTimeout(300); await p.fill('[name=email]', email); await p.fill('[name=password]', pw); await p.click('#login button[type=submit]'); await p.waitForTimeout(800); };
+  const p = await mk({ viewport: { width: 1360, height: 1000 } });
+
+  // ---------- storefront ----------
+  await p.goto(B); await p.waitForTimeout(800);
+  check('Home: French by default', (await p.getAttribute('html', 'lang')) === 'fr' && (await p.getAttribute('html', 'dir')) === 'ltr');
+  check('Home: light theme only, static background', (await p.getAttribute('html', 'data-theme')) === 'light' && await p.locator('canvas').count() === 0);
+  check('Home: 3 department cards', await p.locator('.dept-card').count() === 3);
+  check('Home: latest arrivals', await p.locator('.product-card').count() === 8);
+  check('Menu: department tabs', (await p.locator('.top-nav a').allTextContents()).join('|') === 'Accueil|Vêtements|Électroménager|Accessoires|Neuf|Seconde main');
+  check('Logo (SVG) in header', await p.locator('#header .brand svg.logo-mark').count() === 1);
+  await p.goto(B + '#/shop'); await p.waitForTimeout(600);
+  check('Shop: all 21 demo items', (await p.locator('.product-card').count()) === 21);
+  await p.goto(B + '#/shop?department=fashion&condition=used'); await p.waitForTimeout(600);
+  const usedTags = await p.locator('.product-card .tag').allTextContents();
+  check('Shop: filter clothes + used', usedTags.length > 0 && usedTags.every(x => x.startsWith('Seconde main')), `${usedTags.length} items`);
+  await p.goto(B + '#/shop?department=appliances&condition=used'); await p.waitForTimeout(600);
+  check('Shop: used appliances are labelled "Occasion"', (await p.locator('.product-card .tag').allTextContents()).every(x => x.startsWith('Occasion')));
+  await p.goto(B + '#/shop?department=accessories'); await p.waitForTimeout(600);
+  check('Shop: Accessoires hides the Neuf/Occasion switch', !(await p.locator('.seg[aria-label="État"]').isVisible()));
+  await p.goto(B + '#/shop?q=levi'); await p.waitForTimeout(600);
+  check('Shop: search', (await p.locator('.product-card').count()) === 1);
+  await p.goto(B + '#/shop?sort=price_asc'); await p.waitForTimeout(600);
+  const prices = (await p.locator('.product-card .price').allTextContents()).map(x => parseFloat(x.replace(/[^\d,]/g, '').replace(',', '.')));
+  check('Shop: sort by price', prices.every((v, i) => i === 0 || prices[i - 1] <= v));
+
+  // product + cart + order
+  await p.goto(B + '#/shop?department=fashion'); await p.waitForTimeout(600);
+  await p.locator('.product-card', { hasText: 'Robe fluide' }).click(); await p.waitForTimeout(600);
+  await p.click('#add'); await p.waitForTimeout(200);
+  check('Product: size required before adding', (await p.locator('.toast').last().textContent()).includes('taille'));
+  await p.locator('.size').first().click(); await p.click('#add'); await p.waitForTimeout(300);
+  check('Cart badge updates', (await p.locator('.cart-btn .badge').textContent()) === '1');
+  await p.goto(B + '#/cart'); await p.waitForTimeout(600);
+  await p.locator('[data-inc]').click(); await p.waitForTimeout(500);
+  check('Cart: quantity +', (await p.locator('.qty span').textContent()) === '2');
+  await p.fill('[name=name]', 'Sami'); await p.fill('[name=phone]', '123'); await p.fill('[name=city]', 'Tunis'); await p.fill('[name=address]', 'Rue 1');
+  await p.click('#checkout button[type=submit]'); await p.waitForTimeout(500);
+  check('Checkout: invalid phone refused', (await p.locator('.form-error').textContent()).length > 0);
+  await p.fill('[name=phone]', '+216 22 333 444'); await p.click('#checkout button[type=submit]'); await p.waitForTimeout(700);
+  check('Checkout: order placed (cash on delivery)', (await p.locator('.empty.success').count()) === 1);
+
+  // ---------- Arabic / RTL + mobile hamburger ----------
+  const m = await mk({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await m.goto(B); await m.waitForTimeout(700);
+  check('Mobile: hamburger shown', await m.locator('#menu-open').isVisible());
+  await m.click('#menu-open'); await m.waitForTimeout(400);
+  check('Mobile: drawer opens with tabs', await m.locator('#drawer.open .drawer-nav a').count() >= 7);
+  await m.click('#lang-btn-2'); await m.waitForTimeout(700);
+  check('Arabic switch → RTL', (await m.getAttribute('html', 'dir')) === 'rtl' && (await m.locator('.top-nav a').first().textContent()) === 'الرئيسية');
+  await m.goto(B + '#/shop?department=appliances'); await m.waitForTimeout(700);
+  check('Arabic: department and categories from the data', (await m.locator('.page-head h1').textContent()) === 'أجهزة كهرومنزلية' && (await m.locator('.chips .chip').first().textContent()) === 'المطبخ');
+
+  // ---------- auth ----------
+  await login(p, ADMIN, 'wrong-password-1');
+  check('Login: wrong password refused', (await p.locator('.form-error').textContent()).includes('incorrect'));
+  await login(p, ADMIN, PW);
+  check('Login: superadmin reaches dashboard', (await p.locator('.bo-head h1').textContent()).startsWith('Bonjour'));
+  const stats = await p.locator('.stat').count();
+  check('Dashboard: stat tiles incl. per department', stats === 8, `${stats} tiles`);
+
+  // ---------- admins: create, suspend, reset ----------
+  await p.goto(B + '#/admin/admins'); await p.waitForTimeout(700);
+  await p.fill('#create [name=name]', 'Ana'); await p.fill('#create [name=email]', 'ana@chicora.tn'); await p.fill('#create [name=password]', 'short');
+  await p.click('#create button[type=submit]'); await p.waitForTimeout(400);
+  check('Admins: weak password refused', (await p.locator('#create .form-error').textContent()).length > 0);
+  await p.fill('#create [name=password]', 'AnaPassw0rd11'); await p.click('#create button[type=submit]'); await p.waitForTimeout(800);
+  check('Admins: create', await p.locator('tbody tr', { hasText: 'ana@chicora.tn' }).count() === 1);
+  const ana = await mk({ viewport: { width: 1200, height: 800 } });
+  await login(ana, 'ana@chicora.tn', 'AnaPassw0rd11');
+  check('Admins: new admin can log in, no Admins menu', (await ana.locator('.bo-nav a', { hasText: 'Administrateurs' }).count()) === 0 && (await ana.locator('.bo-head').count()) === 1);
+  p.once('dialog', d => d.accept());
+  await p.locator('tbody tr', { hasText: 'ana@chicora.tn' }).locator('[data-suspend]').click(); await p.waitForTimeout(800);
+  await ana.goto(B + '#/admin/dept/fashion'); await ana.waitForTimeout(800);
+  check('Admins: suspend kicks the live session', ana.url().endsWith('#/login'));
+  await login(ana, 'ana@chicora.tn', 'AnaPassw0rd11');
+  check('Admins: suspended account cannot log in', (await ana.locator('.form-error').textContent()).includes('suspendu'));
+  await p.locator('tbody tr', { hasText: 'ana@chicora.tn' }).locator('[data-activate]').click(); await p.waitForTimeout(800);
+  await p.locator('tbody tr', { hasText: 'ana@chicora.tn' }).locator('[data-reset]').click(); await p.waitForTimeout(600);
+  const link = await p.inputValue('#rdlg input');
+  check('Admins: reset link generated', link.includes('#/reset-password?token='));
+  await p.keyboard.press('Escape');
+  await ana.goto(link.replace(/^https?:\/\/[^/]+\//, B)); await ana.waitForTimeout(700);
+  await ana.fill('[name=password]', 'NewPassw0rd22'); await ana.fill('[name=confirm]', 'NewPassw0rd22'); await ana.click('#reset button[type=submit]'); await ana.waitForTimeout(700);
+  await login(ana, 'ana@chicora.tn', 'NewPassw0rd22');
+  check('Password reset link works (and new password logs in)', (await ana.locator('.bo-head').count()) === 1);
+  await ana.goto(link.replace(/^https?:\/\/[^/]+\//, B)); await ana.waitForTimeout(700);
+  check('Reset link is single-use', (await ana.locator('.auth-card').textContent()).includes('invalide'));
+
+  // ---------- products: photo upload, sizes, brand combobox, new type ----------
+  await p.goto(B + '#/admin/dept/fashion'); await p.waitForTimeout(700);
+  await p.click('#new'); await p.waitForTimeout(600);
+  await p.fill('[name=name_fr]', 'Baskets cuir'); await p.fill('[name=name_ar]', 'حذاء جلد'); await p.fill('[name=price]', '150');
+  await p.selectOption('[name=kind]', 'shoes'); await p.waitForTimeout(150);
+  await p.selectOption('#pshoe-from', '38'); await p.selectOption('#pshoe-to', '42');
+  await p.locator('#pbrand').click(); await p.locator('.combo-list li', { hasText: /^Nike$/ }).click();
+  await p.locator('#pbrand').click();
+  check('Brand: list reopens fully after choosing', (await p.locator('.combo-list li[role=option]').count()) > 50);
+  await p.locator('.combo-list li', { hasText: /^Adidas$/ }).click();
+  await p.setInputFiles('#pfile', PHOTO); await p.waitForTimeout(1200);
+  check('Photo upload preview', (await p.locator('#ppreview img').count()) === 1);
+  await p.click('#pform button[type=submit]'); await p.waitForTimeout(800);
+  const all = (await (await p.request.get(B + 'api/products?department=fashion')).json()).products;
+  const bk = all.find(x => x.name_fr === 'Baskets cuir');
+  check('Product saved: shoe sizes 38→42, brand changed, photo', bk && bk.sizes.join(',') === '38,39,40,41,42' && bk.brand === 'Adidas' && /^\/uploads\/.+\.webp$/.test(bk.image_url));
+  const img = await p.request.get(B + bk.image_url.slice(1));
+  check('Uploaded photo served as WebP', img.status() === 200 && img.headers()['content-type'] === 'image/webp');
+  await p.click('#new'); await p.waitForTimeout(600);
+  await p.click('#ptype-open'); await p.fill('#ptype-fr', 'Gilet'); await p.fill('#ptype-ar', 'صدرية'); await p.selectOption('#ptype-illu', 'jacket');
+  await p.click('#ptype-save'); await p.waitForTimeout(600);
+  check('New type created from the product form', (await p.locator('#pkind option:checked').textContent()) === 'Gilet');
+  await p.fill('[name=name_fr]', 'Gilet laine'); await p.fill('[name=name_ar]', 'صدرية'); await p.fill('[name=price]', '60');
+  await p.fill('#purl', 'https://example.com/gilet.jpg'); await p.locator('.size-chip', { hasText: /^M$/ }).click();
+  await p.click('#pform button[type=submit]'); await p.waitForTimeout(800);
+  const gl = (await (await p.request.get(B + 'api/products?department=fashion')).json()).products.find(x => x.name_fr === 'Gilet laine');
+  check('Product with image link + custom type + clothing size', gl && gl.image_url === 'https://example.com/gilet.jpg' && gl.kind_label_fr === 'Gilet' && gl.sizes.join() === 'M');
+  // edit + delete
+  p.once('dialog', d => d.accept());
+  await p.locator('tbody tr', { hasText: 'Gilet laine' }).locator('[data-del]').click(); await p.waitForTimeout(700);
+  check('Product delete', (await p.locator('tbody tr', { hasText: 'Gilet laine' }).count()) === 0);
+
+  // appliances form: warranty, no sizes; accessories: new only
+  await p.goto(B + '#/admin/dept/appliances'); await p.waitForTimeout(700); await p.click('#new'); await p.waitForTimeout(500);
+  check('Appliances form: warranty, no sizes, "Occasion"', (await p.locator('[name=warranty_months]').count()) === 1 && (await p.locator('.size-picker').count()) === 0 && (await p.locator('[name=condition] option').allTextContents()).includes('Occasion'));
+  await p.keyboard.press('Escape');
+  await p.goto(B + '#/admin/dept/accessories'); await p.waitForTimeout(700); await p.click('#new'); await p.waitForTimeout(500);
+  check('Accessoires form: new only (no condition field)', (await p.locator('#pform select[name=condition]').count()) === 0 && (await p.locator('#pform .note').count()) === 1);
+  await p.keyboard.press('Escape');
+
+  // ---------- orders ----------
+  await p.goto(B + '#/admin/orders'); await p.waitForTimeout(700);
+  check('Orders: the shop order is listed', (await p.locator('tbody tr').count()) === 1);
+  await p.selectOption('[data-order]', 'confirmed'); await p.waitForTimeout(600);
+  const ord = (await (await p.request.get(B + 'api/admin/orders')).json()).orders[0];
+  check('Orders: status change saved, stock & price from server', ord.status === 'confirmed' && ord.total === 258);
+
+  // ---------- types & brands page ----------
+  await p.goto(B + '#/admin/catalog?department=accessories'); await p.waitForTimeout(700);
+  await p.fill('#bform [name=name]', 'Marque Test ' + Date.now()); await p.click('#bform button[type=submit]'); await p.waitForTimeout(800);
+  check('Types & marques: brand added', (await p.locator('.toast', { hasText: 'Marque ajoutée' }).count()) === 1);
+
+  // ---------- departments page ----------
+  await p.goto(B + '#/admin/departments'); await p.waitForTimeout(700);
+  await p.click('#dnew'); const f = p.locator('#dcreate');
+  await f.locator('[name=name_fr]').fill('Sport'); await f.locator('[name=name_ar]').fill('رياضة');
+  await f.locator('.icon-picks .pick[title=leaf]').click(); await f.locator('[name=category_fr]').fill('Fitness'); await f.locator('[name=category_ar]').fill('لياقة');
+  await f.locator('button[type=submit]').click(); await p.waitForTimeout(1000);
+  check('Departments: new tab created and in the shop menu', (await p.locator('.top-nav a', { hasText: 'Sport' }).count()) === 1 || (await p.locator('#header.nav-compact').count()) === 1);
+  check('Departments: new tab in the backoffice menu', (await p.locator('.bo-nav a', { hasText: 'Sport' }).count()) === 1);
+  p.once('dialog', d => d.accept());
+  await p.locator('.dept-row', { hasText: 'Sport' }).locator('[data-del]').click(); await p.waitForTimeout(1000);
+  check('Departments: empty tab deleted', (await p.locator('.dept-row', { hasText: 'Sport' }).count()) === 0);
+  check('Departments: tab with items cannot be deleted', await p.locator('.dept-row', { hasText: 'Vêtements' }).locator('[data-del]').isDisabled());
+
+  // ---------- account: change password ----------
+  await p.goto(B + '#/admin/account'); await p.waitForTimeout(600);
+  await p.fill('#pw [name=current]', PW); await p.fill('#pw [name=password]', PW2); await p.fill('#pw [name=confirm]', PW2);
+  await p.click('#pw button[type=submit]'); await p.waitForTimeout(700);
+  check('Account: change own password', (await p.locator('.toast', { hasText: 'Mot de passe modifié' }).count()) === 1);
+  await p.click('#logout'); await p.waitForTimeout(600);
+  await login(p, ADMIN, PW2);
+  check('Logout + login with the new password', (await p.locator('.bo-head').count()) === 1);
+
+  // ---------- security headers ----------
+  const h = (await p.request.get(B + 'api/health')).headers();
+  check('Security headers (CSP, X-Frame-Options, nosniff)', h['content-security-policy']?.includes("default-src 'self'") && h['x-frame-options'] === 'DENY' && h['x-content-type-options'] === 'nosniff');
+  const csrf = await p.request.post(B + 'api/admin/products', { data: {} });
+  check('CSRF guard: write without header refused', csrf.status() === 403);
+
+  check('No JavaScript errors in any page', errs.length === 0, errs.slice(0, 3).join(' / '));
+  console.log(results.join('\n'));
+  const passed = results.filter(r => r.startsWith('PASS')).length;
+  console.log(`\n${passed}/${results.length} passed`);
+  await b.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+  process.exit(passed === results.length ? 0 : 1);
+})().catch((e) => { console.error(results.join('\n')); console.error(e); process.exit(1); });

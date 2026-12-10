@@ -28,13 +28,14 @@ Open http://localhost:5173 and sign in at `#/login` with the email and password 
 
 ## Tests
 
-```bash
-cd backend && python -m pytest -q
-```
+Everything (backend unit tests, frontend type-check + build, browser regression test on a fresh server):
 
 ```bash
-cd frontend && npm run build
+./scripts/test-all.sh
 ```
+
+The browser test needs Playwright once: `cd tests/e2e && npm install && npx playwright install chromium`.
+GitHub Actions runs the same script on every push (`.github/workflows/ci.yml`).
 
 ## Deploy (Render)
 
