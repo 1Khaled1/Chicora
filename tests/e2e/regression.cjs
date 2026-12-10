@@ -104,10 +104,26 @@ const PHOTO2 = makePhoto(path.join(tmp, 'photo2.png'), 900, 900, 120);
     }
   }
   check('Phones (360px): no page wider than the screen, FR + AR', tooWide.length === 0, tooWide.join(', '));
-  await narrow.goto(B + '#/shop?department=accessories'); await narrow.reload(); await narrow.waitForTimeout(400);
-  check('Phones: the selected department is scrolled into view', await narrow.evaluate(() => {
-    const r = document.querySelector('.seg .seg-btn.on').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth;
-  }));
+  // phones: one "Filtres" button at the top opens a panel instead of the filter bar
+  await narrow.evaluate(() => localStorage.setItem('chicora.lang', 'fr'));
+  await narrow.goto(B + '#/shop?condition=used'); await narrow.reload(); await narrow.waitForTimeout(500);
+  check('Phones: filter bar replaced by a "Filtres" button at the top (badge = active filters)',
+    !(await narrow.locator('.filters-inline').isVisible()) && await narrow.locator('#fopen').isVisible()
+    && (await narrow.locator('#fopen .badge-inline').textContent()) === '1');
+  await narrow.click('#fopen'); await narrow.waitForTimeout(300);
+  await narrow.locator('.sheet .opt', { hasText: 'Électroménager' }).click();
+  await narrow.locator('.sheet .opt', { hasText: 'Cuisine' }).click();
+  await narrow.click('#fform button[type=submit]'); await narrow.waitForTimeout(700);
+  const fu = decodeURIComponent(narrow.url().split('#')[1]);
+  check('Phones: panel applies department + condition + category',
+    fu.includes('department=appliances') && fu.includes('condition=used') && fu.includes('category=kitchen')
+    && (await narrow.locator('.product-card .tag').allTextContents()).every(x => x.startsWith('Occasion')), fu);
+  await narrow.click('#fopen'); await narrow.waitForTimeout(300);
+  await narrow.locator('.sheet .opt', { hasText: 'Accessoires' }).click();
+  check('Phones: new-only department has no condition choice in the panel',
+    (await narrow.locator('.sheet .opts legend').allTextContents()).every(x => x !== 'État'));
+  await narrow.click('#fclear'); await narrow.waitForTimeout(600);
+  check('Phones: "Effacer" clears every filter', narrow.url().endsWith('#/shop') && (await narrow.locator('#fopen .badge-inline').count()) === 0);
 
   // ---------- auth ----------
   await login(p, ADMIN, 'wrong-password-1');

@@ -104,7 +104,7 @@ over. Email delivery is Phase 3.
 - [x] Departments and categories managed in the backoffice (*Rayons & catégories*): create a tab with its icon, drawing, colour and rules (new only, sizes, warranty, "Seconde main"/"Occasion"), reorder, hide, delete when empty; add/remove categories
 - [x] Backend tests (`backend/tests`)
 - [x] Security testing: Bandit, pip-audit, npm audit, 33 attack tests (`scripts/security_check.py`) on every push, plus attack tests + OWASP ZAP against the live Render site (`.github/workflows/security.yml`, also weekly); PDF report in `docs/security/`
-- [x] Browser regression test of the whole app (`tests/e2e/regression.cjs`, 58 checks) + `scripts/test-all.sh` + GitHub Actions on every push
+- [x] Browser regression test of the whole app (`tests/e2e/regression.cjs`, 61 checks) + `scripts/test-all.sh` + GitHub Actions on every push
 - [x] Docker image + Render web service
 - [ ] Set a custom domain (optional)
 
@@ -214,4 +214,8 @@ over. Email delivery is Phase 3.
 - **2026-12-10** — Fix (reported on iPhone): the department switch was wider than the phone
   and pushed the whole shop page sideways (427px on a 390px screen). Switches now scroll
   inside their own box, the selected one is scrolled into view, the page can never scroll
-  sideways. Browser test checks every shop page at 360px in FR + AR (58 checks).
+  sideways. Browser test checks every shop page at 360px in FR + AR (61 checks).
+- **2026-12-10** — Phones: the shop filter bar is replaced by one "Filtres" button at the top
+  right (badge = number of active filters) opening a bottom panel: search, department,
+  condition (hidden for new-only departments), categories of the chosen department, sort,
+  "Effacer" and "Voir les résultats". Computers keep the bar.
