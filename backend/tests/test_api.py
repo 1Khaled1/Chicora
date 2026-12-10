@@ -376,3 +376,16 @@ def test_order_flood_limited(client):
     order["items"][0]["size"] = sizes[0] if sizes else ""
     codes = [client.post("/api/orders", json=order, headers=H).status_code for _ in range(6)]
     assert codes[:5] == [201] * 5 and codes[5] == 429
+
+
+def test_client_ip_header_when_configured(tmp_path):
+    # behind Cloudflare the edge overwrites CF-Connecting-IP: forged XFF entries change nothing
+    app = create_app({"DATA_DIR": tmp_path, "TESTING": True, "SESSION_COOKIE_SECURE": False,
+                      "BOOTSTRAP_ADMIN_EMAIL": ADMIN[0], "BOOTSTRAP_ADMIN_PASSWORD": ADMIN[1],
+                      "CLIENT_IP_HEADER": "CF-Connecting-IP"})
+    c = app.test_client()
+    codes = [c.post("/api/auth/login", json={"email": "z@x.tn", "password": "nope-nope-1"},
+                    headers={**H, "CF-Connecting-IP": "198.51.100.7",
+                             "X-Forwarded-For": f"10.9.9.{i}, 172.16.0.{i}"}).status_code
+             for i in range(6)]
+    assert codes[-1] == 429, codes

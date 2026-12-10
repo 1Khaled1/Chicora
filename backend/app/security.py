@@ -116,9 +116,15 @@ order_limit = RateLimit(5, 600)
 
 
 def client_ip() -> str:
-    # ProxyFix(x_for=1) already replaced remote_addr with the address Render's proxy saw.
-    # Never read X-Forwarded-For ourselves: its first entries are written by the client
-    # and would let an attacker pick a new "IP" for every request.
+    # 1) CLIENT_IP_HEADER (e.g. CF-Connecting-IP): the edge proxy overwrites it, so a client
+    #    cannot forge it — only enabled when every request passes through that proxy.
+    # 2) Otherwise ProxyFix(x_for=PROXY_HOPS) already put the proxy-verified address in
+    #    remote_addr. Never read the first X-Forwarded-For entries: the client writes them.
+    header = current_app.config.get("CLIENT_IP_HEADER")
+    if header:
+        value = request.headers.get(header, "").strip()
+        if value:
+            return value
     return request.remote_addr or "?"
 
 

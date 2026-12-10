@@ -36,14 +36,25 @@ def create_app(overrides: dict | None = None) -> Flask:
     logged_hops = []
 
     @app.before_request
-    def _log_proxy_hops():
-        # once per process: how many entries the proxies put in X-Forwarded-For (no addresses
-        # logged). Lets us check PROXY_HOPS matches the hosting without exposing visitors.
-        if not logged_hops:
-            raw = request.environ.get("werkzeug.proxy_fix.orig", {}).get("HTTP_X_FORWARDED_FOR")
-            logged_hops.append(1)
-            app.logger.info("proxy check: X-Forwarded-For has %d entr(ies); PROXY_HOPS=%d",
-                            len([x for x in (raw or "").split(",") if x.strip()]), hops)
+    def _log_proxy_shape():
+        # Once per process, for the first request that came through the public proxies:
+        # describe the client-IP headers WITHOUT logging any address, so PROXY_HOPS /
+        # CLIENT_IP_HEADER can be set from evidence. Values compared, never printed.
+        env = request.environ
+        xff = env.get("HTTP_X_FORWARDED_FOR")
+        if logged_hops or not xff:
+            return
+        logged_hops.append(1)
+        parts = [x.strip() for x in xff.split(",") if x.strip()]
+        cf = env.get("HTTP_CF_CONNECTING_IP")
+        tci = env.get("HTTP_TRUE_CLIENT_IP")
+        real = env.get("HTTP_X_REAL_IP")
+        app.logger.info(
+            "proxy check: xff_entries=%d cf_connecting_ip=%s true_client_ip=%s x_real_ip=%s "
+            "cf_equals_xff_first=%s cf_equals_xff_last=%s PROXY_HOPS=%d CLIENT_IP_HEADER=%s",
+            len(parts), bool(cf), bool(tci), bool(real),
+            bool(cf and parts and cf == parts[0]), bool(cf and parts and cf == parts[-1]),
+            hops, app.config.get("CLIENT_IP_HEADER") or "-")
 
     app.before_request(csrf_guard)
     app.before_request(load_current_user)

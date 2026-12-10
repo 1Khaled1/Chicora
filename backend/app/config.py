@@ -15,6 +15,10 @@ class Config:
     DATA_DIR = Path(os.environ.get("DATA_DIR", ROOT / "backend" / "data"))
     DATABASE_URL = os.environ.get("DATABASE_URL", "")  # mysql+pymysql://user:pass@host/chicora
 
+    # Header set by the edge proxy with the visitor's address (e.g. CF-Connecting-IP behind
+    # Cloudflare). Only set it when every request is guaranteed to pass through that proxy.
+    CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "")
+
     FRONTEND_DIST = Path(os.environ.get("FRONTEND_DIST", ROOT / "frontend" / "dist"))
 
     # First super-admin, created on boot if no admin exists.

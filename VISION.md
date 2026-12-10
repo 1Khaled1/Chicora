@@ -198,3 +198,7 @@ over. Email delivery is Phase 3.
   firewall blocking an SQL-injection probe (403) before the app.
 - **2026-12-10** — Security report generator: `scripts/security_report.py` (HTML from the
   tool outputs) + `scripts/html_to_pdf.cjs` (A4 PDF via Chromium).
+- **2026-12-10** — Live scan showed the login throttle not triggering on Render (several
+  proxies, so the last X-Forwarded-For hop changes per request). Added `CLIENT_IP_HEADER`
+  (e.g. Cloudflare's CF-Connecting-IP) and an address-free log of the proxy headers to
+  configure it from evidence.
