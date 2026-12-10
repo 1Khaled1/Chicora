@@ -320,3 +320,32 @@ def test_departments_are_managed_from_backoffice(client):
     client.delete(f"/api/admin/products/{p['id']}", headers=H)
     assert client.delete("/api/admin/departments/maison-deco", headers=H).status_code == 200
     assert client.get("/api/types?department=maison-deco").json["types"] == []
+
+
+def test_several_photos(client):
+    import io
+    login(client)
+    up = lambda: client.post("/api/admin/uploads", data={"file": (io.BytesIO(PNG), "a.png")},
+                             headers=H, content_type="multipart/form-data").json["url"]
+    a, b = up(), up()
+    body = {"name_fr": "Robe", "name_ar": "فستان", "price": 50, "stock": 1, "condition": "new",
+            "category": "women", "kind": "dress", "images": [a, "https://example.com/x.jpg", b, a]}
+    p = client.post("/api/admin/products", json=body, headers=H).json["product"]
+    assert p["images"] == [a, "https://example.com/x.jpg", b]  # duplicates dropped, order kept
+    assert p["image_url"] == a
+    pub = client.get(f"/api/products/{p['id']}").json["product"]
+    assert pub["images"] == p["images"]
+    assert client.post("/api/admin/products", json={**body, "images": ["javascript:alert(1)"]},
+                       headers=H).json["error"] == "invalid_image_url"
+    assert client.post("/api/admin/products", json={**body, "images": ["https://e.com/1.jpg"] * 2 + [
+        f"https://e.com/{i}.jpg" for i in range(8)]}, headers=H).json["error"] == "invalid_images"
+    # reorder (b becomes the main photo) and drop a: a's file is deleted, b's is kept
+    r = client.put(f"/api/admin/products/{p['id']}", json={"images": [b]}, headers=H).json["product"]
+    assert r["image_url"] == b
+    assert client.get(a).status_code == 404 and client.get(b).status_code == 200
+    # older clients that only send image_url still work
+    r = client.put(f"/api/admin/products/{p['id']}", json={"image_url": "https://example.com/y.jpg"},
+                   headers=H).json["product"]
+    assert r["images"] == ["https://example.com/y.jpg"] and client.get(b).status_code == 404
+    seeded = [x for x in client.get("/api/products").json["products"] if x["name_fr"] == "Robe fluide en lin"]
+    assert seeded and seeded[0]["images"] == []  # demo items: no photo → SVG drawing

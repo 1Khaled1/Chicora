@@ -98,7 +98,8 @@ CREATE TABLE products (
   sizes           JSON          NOT NULL,
   stock           INT UNSIGNED  NOT NULL DEFAULT 0,
   warranty_months TINYINT UNSIGNED NULL,
-  image_url       VARCHAR(500)  NULL,
+  image_url       VARCHAR(500)  NULL,      -- main photo (= images[0])
+  images          JSON          NOT NULL,  -- all photos, main first (max 8)
   active          BOOLEAN       NOT NULL DEFAULT TRUE,
   created_by      CHAR(16)      NULL,
   created_at      INT UNSIGNED  NOT NULL,

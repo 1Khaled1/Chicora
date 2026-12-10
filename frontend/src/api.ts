@@ -65,7 +65,8 @@ export interface Product {
   category_label_ar: string;
   sizes: string[];
   stock: number;
-  image_url: string | null;
+  image_url: string | null; // main photo
+  images: string[]; // all photos, main first
   palette: string;
   brand: string;
   active?: boolean;

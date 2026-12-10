@@ -5,7 +5,9 @@ import re
 
 from flask import Blueprint, current_app, g, jsonify, request
 
-from .media import LOCAL_URL_RE, remove_if_orphan
+from .media import LOCAL_URL_RE, product_images, remove_if_orphan
+
+MAX_IMAGES = 8
 from .security import error, login_required, new_id, now
 from .departments import PALETTES, active_dept_keys, categories_of, category_labels, get_dept
 from .taxonomy import ensure_brand, type_exists, types_by_key
@@ -29,6 +31,7 @@ def _public(p: dict, types: dict | None = None, cats: dict | None = None) -> dic
         "condition", "grade", "category", "kind", "sizes", "stock", "image_url", "palette", "brand",
         "warranty_months", "created_at",
     )} | {
+        "images": product_images(p),
         "department": p.get("department") or "fashion",
         "kind_label_fr": t.get("name_fr", p.get("kind")),
         "kind_label_ar": t.get("name_ar", p.get("kind")),
@@ -219,11 +222,21 @@ def _clean_product(body: dict, partial: bool = False, existing: dict | None = No
                 out["warranty_months"] = max(0, min(int(w), 120))
             except (TypeError, ValueError):
                 raise ValueError("invalid_warranty")
-    if "image_url" in body or not partial:
-        url = str(body.get("image_url", "") or "").strip()
-        if url and not (URL_RE.match(url) or LOCAL_URL_RE.match(url)):
-            raise ValueError("invalid_image_url")
-        out["image_url"] = url or None
+    # Photos: `images` (main photo first). Older clients send a single `image_url`.
+    if "images" in body or "image_url" in body or not partial:
+        raw = body.get("images")
+        if raw is None:
+            raw = [body.get("image_url")] if body.get("image_url") else []
+        if not isinstance(raw, list) or len(raw) > MAX_IMAGES:
+            raise ValueError("invalid_images")
+        imgs = []
+        for u in (str(x or "").strip() for x in raw):
+            if not (URL_RE.match(u) or LOCAL_URL_RE.match(u)):
+                raise ValueError("invalid_image_url")
+            if u not in imgs:
+                imgs.append(u)
+        out["images"] = imgs
+        out["image_url"] = imgs[0] if imgs else None  # main photo, used by lists and the cart
     if "active" in body or not partial:
         out["active"] = bool(body.get("active", True))
     if out.get("condition") == "new":
@@ -268,8 +281,7 @@ def admin_update_product(pid):
     data["updated_at"] = now()
     product = current_app.store.update("products", pid, data)
     ensure_brand(product.get("department") or "fashion", product.get("brand", ""))
-    if old.get("image_url") != product.get("image_url"):
-        remove_if_orphan(old.get("image_url"))
+    remove_if_orphan(*(set(product_images(old)) - set(product_images(product))))
     return jsonify({"product": product})
 
 
@@ -279,7 +291,7 @@ def admin_delete_product(pid):
     old = current_app.store.get("products", pid)
     if not old or not current_app.store.delete("products", pid):
         return error("not_found", 404)
-    remove_if_orphan(old.get("image_url"))
+    remove_if_orphan(*product_images(old))
     return jsonify({"ok": True})
 
 

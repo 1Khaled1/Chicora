@@ -96,14 +96,14 @@ over. Email delivery is Phase 3.
 - [x] Login / logout, password change, one-time reset links
 - [x] Admin management: create, suspend/reactivate, roles
 - [x] Backoffice: dashboard, products CRUD, orders status
-- [x] Product photos: upload from the backoffice (resized in the browser), or an https link, or an SVG illustration in a chosen colour
+- [x] Product photos: up to 8 per article (uploads and/or https links, reorderable, first = main), resized in the browser; SVG illustration in a chosen colour when there is none; thumbnails on the product page
 - [x] Size picker: clothing XS · S · M · L · XL · XXL (buttons), shoes EU 20 → 48 (baby to adult) as a *from … to …* pair of drop-downs, plus free sizes (jeans 36, kids 6A)
 - [x] Électroménager department (new + occasion): shop filter, home cards, own backoffice section, warranty field, SVG illustrations
 - [x] Product types managed in the backoffice (create from the product form or *Types & marques*, FR + AR names, SVG drawing); brand suggestions pre-filled (Nike, Adidas, Chanel, Samsung, Bosch…) and auto-extended
 - [x] Accessoires department, new items only (enforced by the API; no Neuf/Occasion switch in the shop)
 - [x] Departments and categories managed in the backoffice (*Rayons & catégories*): create a tab with its icon, drawing, colour and rules (new only, sizes, warranty, "Seconde main"/"Occasion"), reorder, hide, delete when empty; add/remove categories
 - [x] Backend tests (`backend/tests`)
-- [x] Browser regression test of the whole app (`tests/e2e/regression.cjs`, 53 checks) + `scripts/test-all.sh` + GitHub Actions on every push
+- [x] Browser regression test of the whole app (`tests/e2e/regression.cjs`, 56 checks) + `scripts/test-all.sh` + GitHub Actions on every push
 - [x] Docker image + Render web service
 - [ ] Set a custom domain (optional)
 
@@ -111,7 +111,7 @@ over. Email delivery is Phase 3.
 - [ ] Provision VPS (Debian), MariaDB, nginx + TLS (Let's Encrypt), gunicorn under systemd
 - [ ] Implement `MariaDBStore` (SQLAlchemy Core + PyMySQL), apply `backend/sql/schema.sql`
 - [ ] Move login throttle to the DB (or Redis) so several workers can run
-- [ ] Serve `DATA_DIR/uploads` directly from nginx; several photos per product
+- [ ] Serve `DATA_DIR/uploads` directly from nginx
 - [ ] Nightly database backup
 
 ### Phase 3 — Growth
@@ -183,3 +183,6 @@ over. Email delivery is Phase 3.
   and dashboard are built from it. Old `#/admin/fashion`-style links redirect.
 - **2026-12-10** — Full test run: 16 backend tests, build, 53/53 browser checks. Browser
   regression test added to the repo, `scripts/test-all.sh`, GitHub Actions workflow.
+- **2026-12-10** — Several photos per article: upload several at once, add links, reorder,
+  first is the main photo; product page thumbnails. API keeps `image_url` (= main photo) for
+  older clients. Tests: 17 backend, 56/56 browser.

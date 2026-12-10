@@ -106,10 +106,10 @@ async function openForm(ctx: Ctx, p: Product | null, d: Department) {
       (v) => html`<option value="${v}" ${v === current ? html`selected` : ""}>${label(v)}</option>`,
     )}</select>`;
 
-  // A photo is either an upload (/uploads/…) or an external https link; without either,
+  // Photos: uploads (/uploads/…) and/or https links, main photo first. Without any,
   // the shop shows the SVG illustration in the chosen colour.
-  let uploaded: string | null = p?.image_url?.startsWith("/uploads/") ? p.image_url : null;
-  const external = p?.image_url && !uploaded ? p.image_url : "";
+  const MAX_PHOTOS = 8;
+  const images: string[] = [...(p?.images ?? (p?.image_url ? [p.image_url] : []))];
   // Sizes: preset chips for the product type (clothing XS–XXL, shoes EU 20–48) + free extras.
   const chosen = new Set(p?.sizes ?? []);
   const ownPresets = p?.illustration === "shoes" ? SHOE_SIZES : CLOTHING_SIZES;
@@ -169,16 +169,21 @@ async function openForm(ctx: Ctx, p: Product | null, d: Department) {
         <label>${t("bo.sizes_extra")}<input id="psizes-extra" maxlength="80" dir="ltr" value="${extraSizes.join(", ")}" /></label>
       </fieldset>` : ""}
       <fieldset class="photo-field span2">
-        <legend>${t("bo.photo")}</legend>
+        <legend>${t("bo.photos")}</legend>
         <div class="photo-preview" id="ppreview" aria-label="${t("bo.preview")}"></div>
         <div class="photo-controls">
+          <ul class="gallery" id="pgallery" aria-label="${t("bo.photos")}"></ul>
           <div class="photo-buttons">
-            <label class="btn file-btn">${icon("upload")} <span id="pupload-label"></span>
-              <input type="file" id="pfile" accept="image/jpeg,image/png,image/webp" class="sr-only" /></label>
-            <button type="button" class="btn ghost" id="premove">${icon("trash")} ${t("bo.remove_photo")}</button>
+            <label class="btn file-btn" id="pupload">${icon("upload")} <span>${t("bo.add_photos")}</span>
+              <input type="file" id="pfile" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" /></label>
+            <span class="muted" id="pcount"></span>
           </div>
           <p class="hint">${t("bo.photo_hint")}</p>
-          <label>${t("bo.image_url")}<input name="image_url" id="purl" type="url" maxlength="500" value="${external}" dir="ltr" placeholder="https://…" /></label>
+          <label for="purl">${t("bo.image_url")}</label>
+          <div class="link-row">
+            <input id="purl" type="url" maxlength="500" dir="ltr" placeholder="https://…" />
+            <button type="button" class="btn" id="purl-add">${icon("plus")} ${t("bo.add_link")}</button>
+          </div>
           <fieldset class="swatches" id="pswatches"><legend>${t("bo.palette")}</legend>
             ${Object.entries(PALETTES).map(
               ([name, [a, b]]) => html`<label class="swatch" title="${name}" style="--a:${a};--b:${b}">
@@ -242,26 +247,67 @@ async function openForm(ctx: Ctx, p: Product | null, d: Department) {
 
   const urlInput = $<HTMLInputElement>("#purl", dlg)!;
   const fileInput = $<HTMLInputElement>("#pfile", dlg)!;
-  const removeBtn = $<HTMLButtonElement>("#premove", dlg)!;
   const preview = $("#ppreview", dlg)!;
+  const gallery = $("#pgallery", dlg)!;
   const errBox = $(".form-error", form)!;
-  const photo = () => (/^https:\/\//.test(urlInput.value.trim()) ? urlInput.value.trim() : null) || uploaded;
   const refresh = (busy = false) => {
-    const src = photo();
     const fd = new FormData(form);
     mount(
       preview,
       busy
         ? html`<span class="muted">${t("bo.uploading")}</span>`
-        : src
-          ? html`<img src="${src}" alt="" />`
+        : images.length
+          ? html`<img src="${images[0]}" alt="" />`
           : html`<div class="product-illu">${garment(kindIllu(), String(fd.get("palette")), "")}</div>`,
     );
-    $("#pupload-label", dlg)!.textContent = uploaded ? t("bo.replace_photo") : t("bo.upload_photo");
-    removeBtn.hidden = !src;
-    $("#pswatches", dlg)!.classList.toggle("dim", !!src);
+    mount(
+      gallery,
+      html`${images.map(
+        (src, i) => html`<li class="gallery-item ${i === 0 ? "main" : ""}">
+          <img src="${src}" alt="${t("product.photo_n", { n: i + 1 })}" />
+          ${i === 0 ? html`<span class="gallery-badge">${t("bo.main_photo")}</span>` : ""}
+          <span class="gallery-tools">
+            <button type="button" class="icon-btn sm" data-gmove="-1" data-i="${i}" aria-label="${t("bo.move_before")}" ${i === 0 ? html`disabled` : ""}>${icon("back", "flip-rtl")}</button>
+            <button type="button" class="icon-btn sm" data-gmove="1" data-i="${i}" aria-label="${t("bo.move_after")}" ${i === images.length - 1 ? html`disabled` : ""}>${icon("arrow", "flip-rtl")}</button>
+            <button type="button" class="icon-btn sm danger" data-gdel="${i}" aria-label="${t("bo.remove_photo")}">${icon("trash")}</button>
+          </span>
+        </li>`,
+      )}`,
+    );
+    $("#pcount", dlg)!.textContent = `${images.length} / ${MAX_PHOTOS}`;
+    $("#pupload", dlg)!.classList.toggle("disabled", images.length >= MAX_PHOTOS);
+    fileInput.disabled = images.length >= MAX_PHOTOS;
+    $("#pswatches", dlg)!.classList.toggle("dim", images.length > 0);
   };
   refresh();
+  gallery.addEventListener("click", (e) => {
+    const btn = (e.target as HTMLElement).closest("button");
+    if (!btn) return;
+    if (btn.dataset.gdel !== undefined) images.splice(+btn.dataset.gdel, 1);
+    else if (btn.dataset.gmove) {
+      const i = +btn.dataset.i!;
+      const j = i + +btn.dataset.gmove;
+      [images[i], images[j]] = [images[j], images[i]];
+    }
+    refresh();
+  });
+  const addLink = () => {
+    const url = urlInput.value.trim();
+    if (!url) return;
+    if (!/^https:\/\/\S{4,}$/.test(url)) return void (errBox.textContent = t("err.invalid_image_url"));
+    if (images.length >= MAX_PHOTOS) return void (errBox.textContent = t("err.invalid_images"));
+    errBox.textContent = "";
+    if (!images.includes(url)) images.push(url);
+    urlInput.value = "";
+    refresh();
+  };
+  $("#purl-add", dlg)!.onclick = addLink;
+  urlInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault(); // add the link, don't submit the product form
+      addLink();
+    }
+  });
 
   const presets = () => (kindIllu() === "shoes" ? SHOE_SIZES : CLOTHING_SIZES);
   const sizeGrid = $("#psizes", dlg);
@@ -324,28 +370,20 @@ async function openForm(ctx: Ctx, p: Product | null, d: Department) {
   form.addEventListener("change", (e) => {
     if ((e.target as HTMLElement).id !== "pfile") refresh();
   });
-  urlInput.addEventListener("input", () => {
-    if (urlInput.value.trim()) uploaded = null;
-    refresh();
-  });
-  removeBtn.onclick = () => {
-    uploaded = null;
-    urlInput.value = "";
-    refresh();
-  };
   fileInput.onchange = async () => {
-    const file = fileInput.files?.[0];
+    const files = [...(fileInput.files ?? [])].slice(0, MAX_PHOTOS - images.length);
     fileInput.value = "";
-    if (!file) return;
+    if (!files.length) return;
     errBox.textContent = "";
     refresh(true);
-    try {
-      const fdata = new FormData();
-      fdata.append("file", await prepareImage(file).catch(() => file), "photo");
-      uploaded = (await api.upload<{ url: string }>("/admin/uploads", fdata)).url;
-      urlInput.value = "";
-    } catch (err) {
-      errBox.textContent = tErr((err as ApiError).code ?? "invalid_image");
+    for (const file of files) {
+      try {
+        const fdata = new FormData();
+        fdata.append("file", await prepareImage(file).catch(() => file), "photo");
+        images.push((await api.upload<{ url: string }>("/admin/uploads", fdata)).url);
+      } catch (err) {
+        errBox.textContent = tErr((err as ApiError).code ?? "invalid_image");
+      }
     }
     refresh();
   };
@@ -355,7 +393,7 @@ async function openForm(ctx: Ctx, p: Product | null, d: Department) {
     const body: Record<string, unknown> = Object.fromEntries(fd.entries());
     body.active = fd.has("active");
     body.grade = body.condition === "used" ? body.grade || null : null;
-    body.image_url = photo();
+    body.images = images;
     body.department = dept;
     if (sizeGrid) {
       const extra = $<HTMLInputElement>("#psizes-extra", dlg)!.value.split(/[,\s]+/).filter(Boolean);

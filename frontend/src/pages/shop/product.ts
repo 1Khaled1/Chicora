@@ -22,7 +22,14 @@ export async function productPage({ view, params }: Ctx) {
     view,
     html`<a class="link back" href="#/shop?department=${p.department}">${icon("back", "flip-rtl")} ${t("product.back")}</a>
     <article class="product-detail">
-      <div class="pd-visual glass">${visual(p, "large")}</div>
+      <div class="pd-visual glass">
+        <div id="pd-main">${visual(p, "large")}</div>
+        ${p.images.length > 1
+          ? html`<div class="pd-thumbs" role="group" aria-label="${t("product.photos")}">${p.images.map(
+              (src, i) => html`<button type="button" class="pd-thumb ${i === 0 ? "on" : ""}" data-src="${src}" aria-pressed="${i === 0}" aria-label="${t("product.photo_n", { n: i + 1 })}"><img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" /></button>`,
+            )}</div>`
+          : ""}
+      </div>
       <div class="pd-info glass glass-strong">
         ${conditionBadge(p)}
         <h1>${loc(p, "name")}</h1>
@@ -45,6 +52,17 @@ export async function productPage({ view, params }: Ctx) {
     b.addEventListener("click", () => {
       size = b.dataset.size!;
       $$(".size", view).forEach((x) => {
+        x.classList.toggle("on", x === b);
+        x.setAttribute("aria-pressed", String(x === b));
+      });
+    }),
+  );
+  // gallery: a thumbnail swaps the main photo
+  $$<HTMLButtonElement>(".pd-thumb", view).forEach((b) =>
+    b.addEventListener("click", () => {
+      const img = $<HTMLImageElement>("#pd-main img", view);
+      if (img) img.src = b.dataset.src!;
+      $$(".pd-thumb", view).forEach((x) => {
         x.classList.toggle("on", x === b);
         x.setAttribute("aria-pressed", String(x === b));
       });

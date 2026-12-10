@@ -2125,3 +2125,93 @@ body.in-admin #footer {
   align-items: center;
   gap: 8px;
 }
+
+/* ---------- photo gallery (backoffice form + product page) ---------- */
+.gallery {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.gallery:empty {
+  display: none;
+}
+.gallery-item {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-alt);
+}
+.gallery-item.main {
+  border: 2px solid var(--orange);
+}
+.gallery-item img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.gallery-badge {
+  position: absolute;
+  top: 4px;
+  inset-inline-start: 4px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--orange);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.gallery-tools {
+  display: flex;
+  justify-content: space-between;
+  background: #fff;
+  border-top: 1px solid var(--border);
+}
+.gallery-tools .icon-btn.sm {
+  min-width: 30px;
+  height: 30px;
+}
+.gallery-tools .icon-btn.sm .i {
+  width: 16px;
+  height: 16px;
+}
+.link-row {
+  display: flex;
+  gap: 8px;
+}
+.link-row input {
+  flex: 1;
+  min-width: 0;
+}
+.file-btn.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.pd-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--border);
+}
+.pd-thumb {
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-alt);
+  cursor: pointer;
+}
+.pd-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pd-thumb.on {
+  border: 2px solid var(--orange);
+}

@@ -43,13 +43,23 @@ def sniff(head: bytes) -> str | None:
     return None
 
 
-def remove_if_orphan(url: str | None) -> None:
-    """Delete an uploaded file once no product points to it any more."""
-    if not url or not LOCAL_URL_RE.match(url):
+def product_images(p: dict) -> list[str]:
+    """All photos of a product, main photo first (older records only have image_url)."""
+    imgs = p.get("images")
+    if isinstance(imgs, list):
+        return imgs
+    return [p["image_url"]] if p.get("image_url") else []
+
+
+def remove_if_orphan(*urls: str | None) -> None:
+    """Delete uploaded files once no product points to them any more."""
+    local = [u for u in urls if u and LOCAL_URL_RE.match(u)]
+    if not local:
         return
-    if any(p.get("image_url") == url for p in current_app.store.all("products")):
-        return
-    (upload_dir() / url.rsplit("/", 1)[1]).unlink(missing_ok=True)
+    used = {u for p in current_app.store.all("products") for u in product_images(p)}
+    for url in local:
+        if url not in used:
+            (upload_dir() / url.rsplit("/", 1)[1]).unlink(missing_ok=True)
 
 
 @bp.post("/api/admin/uploads")
