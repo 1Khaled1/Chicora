@@ -12,6 +12,8 @@ services:
         generateValue: true
       - key: PROXY_HOPS   # proxies appending to X-Forwarded-For (Render: 1)
         value: "1"
+      - key: CLIENT_IP_HEADER   # Cloudflare overwrites it with the visitor's address
+        value: CF-Connecting-IP
       - key: STORAGE_BACKEND
         value: json
       - key: ADMIN_EMAIL

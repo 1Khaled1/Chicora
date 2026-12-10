@@ -91,6 +91,11 @@ def run(base: str, email: str | None, password: str | None, allow_writes: bool) 
     record("Headers", "MIME sniffing disabled (X-Content-Type-Options: nosniff)",
            h.get("x-content-type-options") == "nosniff")
     record("Headers", "Referrer-Policy set", bool(h.get("referrer-policy")), h.get("referrer-policy", ""), "medium")
+    record("Headers", "Cross-origin isolation headers (COOP + CORP same-origin)",
+           h.get("cross-origin-opener-policy") == "same-origin" and h.get("cross-origin-resource-policy") == "same-origin",
+           severity="low")
+    record("Headers", "No third-party hosts in the CSP (fonts self-hosted)",
+           "googleapis" not in csp and "gstatic" not in csp, severity="low")
     record("Headers", "Permissions-Policy blocks camera/microphone/geolocation",
            "camera=()" in h.get("permissions-policy", ""), severity="low")
     server = h.get("server", "")

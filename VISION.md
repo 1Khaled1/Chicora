@@ -49,7 +49,7 @@ It has two faces:
 | Backend | **Flask** (Python 3.13) + gunicorn |
 | Database | **MariaDB** — *postponed to Phase 2 (OVH VPS)*. Phase 1 uses a JSON file. |
 | Hosting | **Render** free web service, Docker runtime (Phase 1) → **OVH VPS** (Phase 2) |
-| Fonts | Inter (Latin) + IBM Plex Sans Arabic + JetBrains Mono |
+| Fonts | Inter (Latin) + IBM Plex Sans Arabic + JetBrains Mono — self-hosted via @fontsource (no third-party requests) |
 
 ## 4. Architecture
 
@@ -202,3 +202,7 @@ over. Email delivery is Phase 3.
   proxies, so the last X-Forwarded-For hop changes per request). Added `CLIENT_IP_HEADER`
   (e.g. Cloudflare's CF-Connecting-IP) and an address-free log of the proxy headers to
   configure it from evidence.
+- **2026-12-10** — Render evidence: 3 X-Forwarded-For entries, Cloudflare's CF-Connecting-IP =
+  the visitor → `CLIENT_IP_HEADER=CF-Connecting-IP` set on Render (render.yaml). ZAP follow-up:
+  fonts self-hosted (SRI alert gone, CSP without Google hosts), COOP + CORP headers added.
+  35/35 attack tests locally.
