@@ -103,6 +103,7 @@ over. Email delivery is Phase 3.
 - [x] Accessoires department, new items only (enforced by the API; no Neuf/Occasion switch in the shop)
 - [x] Departments and categories managed in the backoffice (*Rayons & catégories*): create a tab with its icon, drawing, colour and rules (new only, sizes, warranty, "Seconde main"/"Occasion"), reorder, hide, delete when empty; add/remove categories
 - [x] Backend tests (`backend/tests`)
+- [x] Security testing: Bandit, pip-audit, npm audit, 31 attack tests (`scripts/security_check.py`) on every push, plus attack tests + OWASP ZAP against the live Render site (`.github/workflows/security.yml`, also weekly); PDF report in `docs/security/`
 - [x] Browser regression test of the whole app (`tests/e2e/regression.cjs`, 56 checks) + `scripts/test-all.sh` + GitHub Actions on every push
 - [x] Docker image + Render web service
 - [ ] Set a custom domain (optional)
@@ -136,6 +137,7 @@ over. Email delivery is Phase 3.
 | 2026-12-09 | Types and brands are data, not code | Admins can add a type without a deploy. A custom type reuses one of the built-in drawings and inherits its behaviour (e.g. the shoe drawing gives EU 20–48 sizes). Brands stay free text on the product; the list is only suggestions, extended automatically when a new brand is saved. |
 | 2026-12-09 | Accessoires is its own department and new-only | Bags and scarves moved out of *Vêtements › Accessoires* (that category was removed) so the same items are not listed twice. `NEW_ONLY` in `catalog.py` forces `condition = new` server-side. |
 | 2026-12-09 | Departments and categories are data (`departments`, `categories` collections) | The owner adds tabs like *Accessoires* from the backoffice. Each department record carries its rules (`new_only`, `has_sizes`, `has_warranty`, `used_word`) which the API enforces and the product form follows. A new department starts with one category and one generic type so it is usable at once. Deleting is refused while products exist; hiding is the safe alternative. The shop menu falls back to the hamburger when the tabs no longer fit. |
+| 2026-12-10 | Security is tested continuously, not once | Static analysis and dependency audits catch known flaws in our code and libraries; `security_check.py` attacks the running app (CSRF, access control, brute force, traversal, injection, uploads, headers) read-only against production; ZAP adds an independent passive scan. Test tools live in `requirements-dev.txt`, never in the production image. |
 | 2026-12-10 | One command runs every test (`scripts/test-all.sh`) and CI runs it on each push | The browser test starts from a fresh server and covers every feature the owner asked for, so a change that breaks an earlier feature is caught before it reaches Render. Every new feature adds its own checks. |
 | 2026-12-09 | gunicorn with 1 worker | JSON store and login throttle live in one process. Revisit in Phase 2. |
 
@@ -186,3 +188,6 @@ over. Email delivery is Phase 3.
 - **2026-12-10** — Several photos per article: upload several at once, add links, reorder,
   first is the main photo; product page thumbnails. API keeps `image_url` (= main photo) for
   older clients. Tests: 17 backend, 56/56 browser.
+- **2026-12-10** — Security pass: Flask 3.1.2 → 3.1.3 (CVE-2026-27205), pytest → 9.2.0
+  (CVE-2025-71176) and moved to dev-only requirements; attack-test script; security
+  workflow with live Render scan; `/api/health` reports the deployed commit.

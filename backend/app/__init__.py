@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -36,7 +37,9 @@ def create_app(overrides: dict | None = None) -> Flask:
 
     @app.get("/api/health")
     def health():
-        return jsonify({"status": "ok", "storage": app.config["STORAGE_BACKEND"]})
+        # short commit id (Render sets RENDER_GIT_COMMIT): lets CI wait for the deploy it tests
+        version = os.environ.get("RENDER_GIT_COMMIT", "dev")[:7]
+        return jsonify({"status": "ok", "storage": app.config["STORAGE_BACKEND"], "version": version})
 
     @app.errorhandler(404)
     def not_found(_e):
