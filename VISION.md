@@ -208,3 +208,6 @@ over. Email delivery is Phase 3.
   35/35 attack tests locally.
 - **2026-12-10** — Report content: today's 8 fixed findings and an assessment for every
   OWASP ZAP alert (fixed / accepted with reason).
+- **2026-12-10** — Security report published: `docs/security/security-report-2026-12-10.pdf`
+  (live Render: 31/31 attack tests, ZAP 0 high / 2 accepted medium; local 35/35; 0 code or
+  dependency issues; 8 findings fixed).

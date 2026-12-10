@@ -1,0 +1,131 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Chicora — Security report</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 18mm; }
+* { box-sizing: border-box; }
+body { font: 10.5pt/1.5 "Inter", "Segoe UI", Arial, sans-serif; color: #1d1d1f; margin: 0; }
+h1 { font-size: 26pt; margin: 0 0 4mm; letter-spacing: -0.02em; }
+h2 { font-size: 15pt; margin: 9mm 0 3mm; padding-bottom: 2mm; border-bottom: 2px solid #f6821f; }
+h3 { font-size: 11.5pt; margin: 5mm 0 2mm; }
+p { margin: 0 0 2.5mm; }
+.cover { background: #ff6633; background-image: radial-gradient(rgba(255,255,255,.14) 1px, transparent 1.3px);
+  background-size: 6px 6px; color: #fff; padding: 14mm 12mm; border-radius: 4mm; margin-bottom: 7mm; }
+.cover .sub { font-size: 12pt; opacity: .95; }
+.cover table { color: #fff; margin-top: 6mm; } .cover td { border: 0; padding: 1mm 6mm 1mm 0; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 4mm 0; }
+.kpi { border: 1px solid #e4e4e7; border-radius: 3mm; padding: 3mm 4mm; }
+.kpi b { display: block; font-size: 17pt; color: #e06d10; } .kpi span { font-size: 8.5pt; color: #6b6b75; }
+.verdict { background: #e6f6ed; border-left: 4px solid #12804a; padding: 3mm 4mm; border-radius: 2mm; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font-size: 8.8pt; margin: 2mm 0 4mm; page-break-inside: auto; }
+tr { page-break-inside: avoid; }
+th { text-align: left; background: #f7f7f8; color: #6b6b75; font-size: 7.8pt; text-transform: uppercase; letter-spacing: .04em; }
+th, td { padding: 1.6mm 2mm; border-bottom: 1px solid #e4e4e7; vertical-align: top; }
+.detail { color: #6b6b75; word-break: break-word; }
+.ok { color: #12804a; font-weight: 700; } .ko { color: #d12f2f; font-weight: 700; }
+.sev { display: inline-block; padding: 0 2mm; border-radius: 9px; font-size: 7.8pt; font-weight: 700; }
+.sev-high { background: #fdecec; color: #b42318; } .sev-medium { background: #fff1e6; color: #b25b00; }
+.sev-low { background: #eef4ff; color: #2952a3; } .sev-info, .sev-informational { background: #f2f2f4; color: #555; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; page-break-inside: avoid; }
+h2, h3 { page-break-after: avoid; }
+.small { font-size: 8.5pt; color: #6b6b75; }
+code { font: 8.5pt "JetBrains Mono", Consolas, monospace; background: #f7f7f8; padding: 0 1mm; border-radius: 1mm; }
+.break { page-break-before: always; }
+</style></head><body>
+
+<div class="cover">
+  <div class="sub">CHICORA · Mode & électroménager</div>
+  <h1>Security report</h1>
+  <div class="sub">Code review, automated scans and attack tests — local, GitHub and the live Render site</div>
+  <table>
+    <tr><td>Date</td><td><b>10 December 2026</b></td></tr>
+    <tr><td>Version tested</td><td><b>a2f31bf</b> (branch claude/upbeat-feynman-rrswti)</td></tr>
+    <tr><td>Live site</td><td><b>https://chicora-a3ee.onrender.com</b></td></tr>
+    <tr><td>GitHub runs</td><td>github.com/1Khaled1/Chicora/actions/runs/48641552192 (Security) · 48641552500 (Tests)</td></tr>
+  </table>
+</div>
+
+<h2>1. Summary</h2>
+<div class="kpis">
+  <div class="kpi"><b>35/35</b><span>attack tests — local server, logged in</span></div>
+  <div class="kpi"><b>31/31</b><span>attack tests — live Render site</span></div>
+  <div class="kpi"><b>0/2</b><span>OWASP ZAP high / medium alerts (live), all assessed</span></div>
+  <div class="kpi"><b>0</b><span>code & dependency issues left (Bandit, pip-audit, npm)</span></div>
+</div>
+<p class="verdict">No high or medium vulnerability is open in the application. The 2 ZAP &#x27;medium&#x27; alerts are deliberate design choices, assessed in section 3.3.</p>
+<p>This review fixed <b>8 findings</b> (2 high, 4 medium,
+2 low), listed in section 4. The two high ones were both in the login brute-force protection:
+one could be bypassed by forging a header, and the live scan showed the other did not trigger at all behind Render's
+proxies. All fixes are covered by automated tests that run on every push and after every deploy, so they cannot
+silently come back.</p>
+<p>The remaining items (section 5) are improvements and one action for the owner: <b>change the admin password in Render</b>,
+because the current one was shared in a chat during setup.</p>
+
+<h2 class="break">2. Scope and method</h2>
+<div class="two"><div>
+<h3>What was tested</h3>
+<p>The full application: shop, cart and orders, login, admin management (create, suspend, reset), backoffice
+(products, photos, departments, types, brands, orders), the JSON API and the Docker image deployed on Render.</p>
+<h3>Where</h3>
+<p><b>Local</b>: fresh server with throw-away data, logged-in tests allowed (writes).<br>
+<b>GitHub Actions</b>: the same, on every push (<code>.github/workflows/security.yml</code>).<br>
+<b>Live Render site</b>: read-only tests (no data created) once Render serves the pushed commit, plus a weekly run.</p>
+</div><div>
+<h3>Tools</h3>
+<table><tbody>
+<tr><td><b>Bandit</b></td><td class="detail">Static analysis of the Python code (1661 lines)</td></tr>
+<tr><td><b>pip-audit</b></td><td class="detail">Known vulnerabilities (CVE) in Python libraries</td></tr>
+<tr><td><b>npm audit</b></td><td class="detail">Known vulnerabilities in JavaScript libraries</td></tr>
+<tr><td><b>security_check.py</b></td><td class="detail">35 attack tests written for Chicora (black-box)</td></tr>
+<tr><td><b>OWASP ZAP</b></td><td class="detail">Industry-standard passive web scanner, against the live site</td></tr>
+<tr><td><b>Code review</b></td><td class="detail">Manual review of authentication, sessions, uploads and rate limits</td></tr>
+</tbody></table>
+</div></div>
+
+<h3>Coverage of the OWASP Top 10 (2021)</h3>
+<table><thead><tr><th>Risk</th><th>How it is covered</th></tr></thead><tbody>
+<tr><td><b>A01 Broken Access Control</b></td><td class='detail'>13 admin endpoints refuse anonymous access; super-admin-only actions; path traversal probes</td></tr><tr><td><b>A02 Cryptographic Failures</b></td><td class='detail'>scrypt passwords, hashed reset tokens, HTTPS + HSTS, Secure cookie</td></tr><tr><td><b>A03 Injection</b></td><td class='detail'>No SQL in Phase 1 (JSON store); injection probes; output escaping; CSP</td></tr><tr><td><b>A04 Insecure Design</b></td><td class='detail'>Server-side pricing; rate limits on login and orders; single-use reset links</td></tr><tr><td><b>A05 Security Misconfiguration</b></td><td class='detail'>Security headers, no stack traces, no secret files served, ZAP baseline</td></tr><tr><td><b>A06 Vulnerable Components</b></td><td class='detail'>pip-audit + npm audit on every push; 2 CVEs fixed in this review</td></tr><tr><td><b>A07 Identification &amp; Authentication</b></td><td class='detail'>Throttling, no user enumeration, session invalidation, strong password rule</td></tr><tr><td><b>A08 Software &amp; Data Integrity</b></td><td class='detail'>Upload type checks; dependencies pinned; CI on every push</td></tr><tr><td><b>A09 Logging &amp; Monitoring</b></td><td class='detail'>Render logs; audit log of admin actions planned (Phase 3)</td></tr><tr><td><b>A10 SSRF</b></td><td class='detail'>The server never fetches URLs supplied by users (image links are loaded by the browser)</td></tr>
+</tbody></table>
+
+<h2 class="break">3. Results</h2>
+<h3>3.1 Attack tests — live Render site (31/31, read-only, 2026-12-10 20:35 UTC)</h3>
+<table><thead><tr><th></th><th>Area</th><th>Check</th><th>Observed</th></tr></thead><tbody><tr><td><span class="ok">PASS</span></td><td>Headers</td><td>Home page served</td><td class='detail'>HTTP 200</td></tr><tr><td><span class="ok">PASS</span></td><td>Headers</td><td>Content-Security-Policy restricts scripts to the site</td><td class='detail'>default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27; &#x27;unsafe-inline&#x27;; font-src &#x27;self&#x27;;</td></tr><tr><td><span class="ok">PASS</span></td><td>Headers</td><td>Clickjacking blocked (frame-ancestors &#x27;none&#x27; + X-Frame-Options DENY)</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Headers</td><td>MIME sniffing disabled (X-Content-Type-Options: nosniff)</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Headers</td><td>Referrer-Policy set</td><td class='detail'>strict-origin-when-cross-origin</td></tr><tr><td><span class="ok">PASS</span></td><td>Headers</td><td>Cross-origin isolation headers (COOP + CORP same-origin)</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Headers</td><td>No third-party hosts in the CSP (fonts self-hosted)</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Headers</td><td>Permissions-Policy blocks camera/microphone/geolocation</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Headers</td><td>Server header does not leak a version number</td><td class='detail'>cloudflare</td></tr><tr><td><span class="ok">PASS</span></td><td>Transport</td><td>HSTS enabled (Strict-Transport-Security)</td><td class='detail'>max-age=31536000; includeSubDomains</td></tr><tr><td><span class="ok">PASS</span></td><td>Transport</td><td>Plain HTTP redirects to HTTPS</td><td class='detail'>HTTP 301 → https://chicora-a3ee.onrender.com/</td></tr><tr><td><span class="ok">PASS</span></td><td>Headers</td><td>API responses are not cached (Cache-Control: no-store)</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>CSRF</td><td>State-changing request without the X-Chicora header is refused</td><td class='detail'>HTTP 403</td></tr><tr><td><span class="ok">PASS</span></td><td>CSRF</td><td>Classic cross-site form POST is refused</td><td class='detail'>HTTP 403</td></tr><tr><td><span class="ok">PASS</span></td><td>CORS</td><td>No cross-origin access granted (no Access-Control-Allow-Origin)</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Access control</td><td>All 13 backoffice endpoints require login (401)</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Access control</td><td>Anonymous visitor has no session</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Data exposure</td><td>Public catalogue leaks no internal fields</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Authentication</td><td>Unknown account gives the same generic error (no user enumeration)</td><td class='detail'>HTTP 401 invalid_credentials</td></tr><tr><td><span class="ok">PASS</span></td><td>Authentication</td><td>Brute force throttled after 5 failures (429)</td><td class='detail'>codes [401, 401, 401, 401, 429, 429]</td></tr><tr><td><span class="ok">PASS</span></td><td>Authentication</td><td>Forged X-Forwarded-For cannot bypass the throttle</td><td class='detail'>codes [401, 401, 401, 401, 401, 429, 429]</td></tr><tr><td><span class="ok">PASS</span></td><td>Authentication</td><td>Forged password-reset token refused</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Authentication</td><td>Oversized reset token refused</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Injection</td><td>Search input is never reflected as HTML (JSON only)</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Error handling</td><td>Malformed JSON → clean 4xx, no stack trace</td><td class='detail'>HTTP 400</td></tr><tr><td><span class="ok">PASS</span></td><td>Injection</td><td>SQL-style payload in an id → rejected, no error</td><td class='detail'>HTTP 403 — blocked earlier by the hosting firewall</td></tr><tr><td><span class="ok">PASS</span></td><td>Injection</td><td>Order form validates the phone number server-side</td><td class='detail'>HTTP 400 invalid_customer</td></tr><tr><td><span class="ok">PASS</span></td><td>Input limits</td><td>Oversized request body (7 MB) refused</td><td class='detail'>HTTP 413</td></tr><tr><td><span class="ok">PASS</span></td><td>Files</td><td>No source code, secrets, data or system files reachable (11 paths tried)</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Files</td><td>Unknown upload → 404 JSON (no directory listing)</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Session</td><td>Authenticated checks skipped (no credentials given)</td><td class='detail'>read-only run</td></tr></tbody></table>
+<h3>3.2 Attack tests — local server, logged in (35/35)</h3>
+<p class="small">Adds the checks that need an admin login or create data: cookie flags, malicious uploads,
+server-side pricing, order flooding.</p>
+<table><thead><tr><th></th><th>Area</th><th>Check</th><th>Observed</th></tr></thead><tbody><tr><td><span class="ok">PASS</span></td><td>Session</td><td>Admin login works</td><td class='detail'>HTTP 200</td></tr><tr><td><span class="ok">PASS</span></td><td>Session</td><td>Session cookie is HttpOnly + SameSite=Lax</td><td class='detail'>Expires=Fri, 11 Dec 2026 04:32:33 GMT; HttpOnly; Path=/; SameSite=Lax</td></tr><tr><td><span class="ok">PASS</span></td><td>Uploads</td><td>SVG/script disguised as PNG is refused</td><td class='detail'>HTTP 400</td></tr><tr><td><span class="ok">PASS</span></td><td>Injection</td><td>javascript: image URL refused</td><td class='detail'></td></tr><tr><td><span class="ok">PASS</span></td><td>Business logic</td><td>Order price comes from the server, not the browser</td><td class='detail'>total 129.0 vs 129.0</td></tr><tr><td><span class="ok">PASS</span></td><td>Abuse</td><td>Order flooding limited per visitor (429)</td><td class='detail'>codes [201, 201, 201, 201, 429, 429]</td></tr><tr><td><span class="ok">PASS</span></td><td>Session</td><td>Logout ends the session</td><td class='detail'></td></tr></tbody></table>
+<p class="small">The other 28 local checks are the same as the live ones above and all passed.</p>
+
+<h3>3.3 OWASP ZAP baseline scan — live site</h3>
+<p>High: <b>0</b> · Medium: <b>2</b> · Low: <b>1</b> · Informational: <b>4</b>
+<span class="small"> — scan of 2026-12-10 20:35 UTC. ZAP rates CSP style choices as "medium" by default; each alert is assessed below.</span></p>
+<table><thead><tr><th>Risk</th><th>Alert</th><th>URLs</th><th>Assessment</th></tr></thead><tbody><tr><td><span class="sev sev-medium">Medium</span></td><td>CSP: Wildcard Directive</td><td>3</td><td class='detail'>Accepted: img-src allows any https site because product photos may be links to other websites. Scripts stay restricted to the site itself.</td></tr><tr><td><span class="sev sev-medium">Medium</span></td><td>CSP: style-src unsafe-inline</td><td>3</td><td class='detail'>Accepted: inline style values (colours, swatches). Inline scripts remain forbidden, which is what blocks XSS.</td></tr><tr><td><span class="sev sev-low">Low</span></td><td>Cross-Origin-Embedder-Policy Header Missing or Invalid</td><td>3</td><td class='detail'>Accepted: COEP would block product photos linked from other https sites.</td></tr><tr><td><span class="sev sev-informational">Informational</span></td><td>Modern Web Application</td><td>3</td><td class='detail'>Information only (single-page app).</td></tr><tr><td><span class="sev sev-informational">Informational</span></td><td>Re-examine Cache-control Directives</td><td>1</td><td class='detail'>Information only: pages are no-cache, the API is no-store.</td></tr><tr><td><span class="sev sev-informational">Informational</span></td><td>Storable and Cacheable Content</td><td>2</td><td class='detail'>Expected: versioned JS/CSS/font files are cached for a year.</td></tr><tr><td><span class="sev sev-informational">Informational</span></td><td>Storable but Non-Cacheable Content</td><td>4</td><td class='detail'>Expected: the HTML shell is revalidated on every visit.</td></tr></tbody></table>
+
+<h3>3.4 Code and dependencies</h3>
+<table><thead><tr><th>Tool</th><th>Result</th></tr></thead><tbody>
+<tr><td><b>Bandit</b></td><td>0 issue(s) in the application code. 5 low-severity note(s) in the test script itself (fake passwords used by the tests — not a risk).</td></tr>
+<tr><td><b>pip-audit</b></td><td>0 known vulnerabilities after the fixes (2 before: Flask 3.1.2, pytest 8.3.4).</td></tr>
+<tr><td><b>npm audit</b></td><td>0 known vulnerabilities.</td></tr>
+</tbody></table>
+
+<h2 class="break">4. Findings fixed during this review</h2>
+<table><thead><tr><th>Severity</th><th>Finding</th><th>Fix</th></tr></thead><tbody>
+<tr><td><span class="sev sev-high">High</span></td><td><b>Login throttle did not work on the live site</b><br><span class='detail'>Render runs several proxies (3 X-Forwarded-For entries). Using the last entry gave a proxy address that changes between requests, so failed logins never added up. Found by the live scan.</span></td><td class='detail'>Use Cloudflare&#x27;s CF-Connecting-IP (overwritten by the edge, so not forgeable), chosen from an address-free log of the real headers. Verified by the live scan after the fix.</td></tr><tr><td><span class="sev sev-high">High</span></td><td><b>Login throttle could be bypassed with a forged X-Forwarded-For header</b><br><span class='detail'>The client IP was read from the first X-Forwarded-For entry, which the visitor controls. An attacker could send a new fake IP with every request and never be throttled.</span></td><td class='detail'>Never read the client-written entries: use the address set by the hosting edge (CF-Connecting-IP on Render; PROXY_HOPS elsewhere). Regression test + live check added.</td></tr><tr><td><span class="sev sev-medium">Medium</span></td><td><b>Password spraying across many emails was not limited</b><br><span class='detail'>The throttle counted failures per IP and email, so one IP could try a few passwords on many accounts.</span></td><td class='detail'>Extra limit: 20 failed logins per 5 minutes per IP.</td></tr><tr><td><span class="sev sev-medium">Medium</span></td><td><b>Order form could be flooded with fake orders</b><br><span class='detail'>Orders cost nothing to submit, so a bot could fill the backoffice with fake cash-on-delivery orders.</span></td><td class='detail'>Limit: 5 orders per 10 minutes per visitor (HTTP 429, translated message).</td></tr><tr><td><span class="sev sev-medium">Medium</span></td><td><b>Flask 3.1.2 — CVE-2026-27205 (missing Vary: Cookie in some cases)</b><br><span class='detail'>Responses using the session could be cached by an intermediate cache. Impact here was already low because every API response is sent with Cache-Control: no-store.</span></td><td class='detail'>Upgraded to Flask 3.1.3.</td></tr><tr><td><span class="sev sev-medium">Medium</span></td><td><b>Fonts loaded from Google without integrity check (ZAP)</b><br><span class='detail'>A third-party stylesheet without Subresource Integrity, and two external hosts allowed by the CSP.</span></td><td class='detail'>Fonts bundled and served by the site (Latin + Arabic subsets); CSP now allows only &#x27;self&#x27; for styles and fonts. No request leaves the site any more.</td></tr><tr><td><span class="sev sev-low">Low</span></td><td><b>Cross-origin isolation headers missing (ZAP)</b><br><span class='detail'>Without COOP/CORP another site could keep a handle on our window or embed our files.</span></td><td class='detail'>Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy set to same-origin.</td></tr><tr><td><span class="sev sev-low">Low</span></td><td><b>pytest 8.3.4 — CVE-2025-71176 (predictable temp directory)</b><br><span class='detail'>Test tool only, never used in production.</span></td><td class='detail'>Upgraded to pytest 9.2.0 and moved to requirements-dev.txt (not installed in the production image).</td></tr>
+</tbody></table>
+
+<h2>5. Open items and recommendations</h2>
+<table><thead><tr><th>Severity</th><th>When</th><th>Item</th><th>Why</th></tr></thead><tbody>
+<tr><td><span class="sev sev-high">High</span></td><td>Owner action</td><td><b>Rotate the admin password</b></td><td class='detail'>The bootstrap password was shared in a chat during setup. Change ADMIN_PASSWORD in the Render dashboard.</td></tr><tr><td><span class="sev sev-medium">Medium</span></td><td>Phase 2</td><td><b>Two-factor authentication for administrators</b></td><td class='detail'>A stolen admin password currently gives full backoffice access. Add TOTP (authenticator app) for admins.</td></tr><tr><td><span class="sev sev-medium">Medium</span></td><td>Phase 2</td><td><b>Rate limits and sessions survive restarts only in memory</b></td><td class='detail'>Throttle counters reset when Render restarts the service. Move them to MariaDB/Redis on the VPS.</td></tr><tr><td><span class="sev sev-low">Low</span></td><td>Phase 2</td><td><b>Re-encode uploaded photos on the server</b></td><td class='detail'>Uploads are checked by their first bytes and resized in the browser; server-side re-encoding (Pillow) would also strip anything hidden in a crafted file.</td></tr><tr><td><span class="sev sev-low">Low</span></td><td>Accepted</td><td><b>Client IP trusts Cloudflare&#x27;s header</b></td><td class='detail'>CF-Connecting-IP is reliable because Render only serves the site through its Cloudflare edge. On the OVH VPS (no Cloudflare) the setting must be removed: PROXY_HOPS then applies.</td></tr><tr><td><span class="sev sev-low">Low</span></td><td>Phase 3</td><td><b>Audit log of admin actions</b></td><td class='detail'>Record who created, suspended, edited or deleted what, for accountability.</td></tr><tr><td><span class="sev sev-info">Info</span></td><td>Tooling</td><td><b>StackHawk HawkScan not run</b></td><td class='detail'>Needs a HawkScan API key and Docker; OWASP ZAP (same engine family) was run instead from GitHub.</td></tr>
+</tbody></table>
+<p class="small">Data persistence is an availability limit, not a security flaw: on the Render free plan the
+disk is wiped at each restart until MariaDB runs on the OVH VPS (Phase 2).</p>
+
+<h2>6. Security controls in place</h2>
+<table><thead><tr><th>Area</th><th>Control</th></tr></thead><tbody>
+<tr><td><b>Passwords</b></td><td class='detail'>scrypt hashing; minimum 10 characters with letters and digits; constant-time check with a dummy hash for unknown accounts</td></tr><tr><td><b>Sessions</b></td><td class='detail'>Signed HttpOnly, SameSite=Lax, Secure (HTTPS) cookie; 8-hour lifetime; suspension or password change invalidates every open session</td></tr><tr><td><b>Access control</b></td><td class='detail'>Every backoffice endpoint requires login; admin management is super-admin only; the last super-admin cannot be suspended</td></tr><tr><td><b>CSRF</b></td><td class='detail'>Every write needs a custom X-Chicora header that a cross-site page cannot send without a CORS grant (never given)</td></tr><tr><td><b>Brute force</b></td><td class='detail'>5 failures per email + IP, 20 per IP, both for 5 minutes; IP taken from the hosting proxy, not the client</td></tr><tr><td><b>Password reset</b></td><td class='detail'>Random 256-bit token, stored hashed, single use, valid 1 hour, issued only by a super-admin</td></tr><tr><td><b>Input</b></td><td class='detail'>Strict server-side validation of every field; prices, stock and totals always recomputed on the server</td></tr><tr><td><b>XSS</b></td><td class='detail'>All page content is escaped by a templating helper; strict Content-Security-Policy (scripts from the site only)</td></tr><tr><td><b>Uploads</b></td><td class='detail'>JPEG/PNG/WebP only, recognised by their first bytes (SVG refused); random file names; 5 MB limit; served with a locked-down CSP</td></tr><tr><td><b>Headers</b></td><td class='detail'>CSP, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, HSTS on HTTPS, no-store on the API</td></tr><tr><td><b>Secrets</b></td><td class='detail'>SECRET_KEY and the admin password come from Render environment variables, never from git</td></tr><tr><td><b>Container</b></td><td class='detail'>Runs as a non-root user; test tools excluded from the production image</td></tr><tr><td><b>Continuous testing</b></td><td class='detail'>Bandit, pip-audit, npm audit and the attack tests on every push; live attack tests + OWASP ZAP after every deploy and weekly</td></tr>
+</tbody></table>
+
+<h2>7. How to run the tests again</h2>
+<p><code>./scripts/test-all.sh</code> — unit tests, build and browser regression.<br>
+<code>python scripts/security_check.py https://chicora-a3ee.onrender.com/</code> — read-only attack tests against any URL.<br>
+GitHub: <b>Actions → Security → Run workflow</b> runs everything including OWASP ZAP against the live site;
+it also runs after every push and every Monday. Results appear in the run summary.</p>
+</body></html>

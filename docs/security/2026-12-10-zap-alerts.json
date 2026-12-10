@@ -1,0 +1,44 @@
+[
+ {
+  "risk": "Medium",
+  "alert": "CSP: Wildcard Directive",
+  "count": 3,
+  "example": "https://chicora-a3ee.onrender.com/"
+ },
+ {
+  "risk": "Medium",
+  "alert": "CSP: style-src unsafe-inline",
+  "count": 3,
+  "example": "https://chicora-a3ee.onrender.com/"
+ },
+ {
+  "risk": "Low",
+  "alert": "Cross-Origin-Embedder-Policy Header Missing or Invalid",
+  "count": 3,
+  "example": "https://chicora-a3ee.onrender.com/"
+ },
+ {
+  "risk": "Informational",
+  "alert": "Modern Web Application",
+  "count": 3,
+  "example": "https://chicora-a3ee.onrender.com/"
+ },
+ {
+  "risk": "Informational",
+  "alert": "Re-examine Cache-control Directives",
+  "count": 1,
+  "example": "https://chicora-a3ee.onrender.com/sitemap.xml"
+ },
+ {
+  "risk": "Informational",
+  "alert": "Storable and Cacheable Content",
+  "count": 2,
+  "example": "https://chicora-a3ee.onrender.com/assets/index-B7RRzP9F.css"
+ },
+ {
+  "risk": "Informational",
+  "alert": "Storable but Non-Cacheable Content",
+  "count": 4,
+  "example": "https://chicora-a3ee.onrender.com/"
+ }
+]

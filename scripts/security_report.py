@@ -65,8 +65,8 @@ def main() -> None:
         ("High", "Login throttle could be bypassed with a forged X-Forwarded-For header",
          "The client IP was read from the first X-Forwarded-For entry, which the visitor controls. "
          "An attacker could send a new fake IP with every request and never be throttled.",
-         "Use the address verified by the hosting proxy (ProxyFix, PROXY_HOPS=1 on Render). "
-         "Regression test + live check added."),
+         "Never read the client-written entries: use the address set by the hosting edge "
+         "(CF-Connecting-IP on Render; PROXY_HOPS elsewhere). Regression test + live check added."),
         ("Medium", "Password spraying across many emails was not limited",
          "The throttle counted failures per IP and email, so one IP could try a few passwords on many accounts.",
          "Extra limit: 20 failed logins per 5 minutes per IP."),
@@ -155,9 +155,14 @@ def main() -> None:
         a.setdefault("assessment", assessments.get(a["alert"], ""))
 
     sev_count = {k: sum(1 for f in fixed if f[0] == k) for k in ("High", "Medium", "Low")}
-    verdict = "No high or medium vulnerability is open in the application." if all(
-        r["ok"] for r in lr + vr) and not b_app and not pip_vulns and not npm_total and not zap_counts["High"] \
-        and not zap_counts["Medium"] else "Open findings need attention — see section 4."
+    # ZAP high/medium alerts count as open unless assessed as fixed or accepted (with a reason)
+    zap_open = [a for a in zap if a["risk"] in ("High", "Medium")
+                and not a.get("assessment", "").startswith(("Accepted", "Fixed"))]
+    zap_accepted = [a for a in zap if a["risk"] in ("High", "Medium") and a not in zap_open]
+    clean = all(r["ok"] for r in lr + vr) and not b_app and not pip_vulns and not npm_total and not zap_open
+    verdict = ("No high or medium vulnerability is open in the application."
+               + (f" The {len(zap_accepted)} ZAP 'medium' alerts are deliberate design choices, assessed in section 3.3."
+                  if zap_accepted else "")) if clean else "Open findings need attention — see sections 3 and 5."
 
     zap_rows = "".join(
         f"<tr><td>{sev(a['risk'])}</td><td>{E(a['alert'])}</td><td>{E(str(a['count']))}</td><td class='detail'>{E(a.get('assessment', ''))}</td></tr>"
@@ -189,7 +194,8 @@ th, td {{ padding: 1.6mm 2mm; border-bottom: 1px solid #e4e4e7; vertical-align: 
 .sev {{ display: inline-block; padding: 0 2mm; border-radius: 9px; font-size: 7.8pt; font-weight: 700; }}
 .sev-high {{ background: #fdecec; color: #b42318; }} .sev-medium {{ background: #fff1e6; color: #b25b00; }}
 .sev-low {{ background: #eef4ff; color: #2952a3; }} .sev-info, .sev-informational {{ background: #f2f2f4; color: #555; }}
-.two {{ display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }}
+.two {{ display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; page-break-inside: avoid; }}
+h2, h3 {{ page-break-after: avoid; }}
 .small {{ font-size: 8.5pt; color: #6b6b75; }}
 code {{ font: 8.5pt "JetBrains Mono", Consolas, monospace; background: #f7f7f8; padding: 0 1mm; border-radius: 1mm; }}
 .break {{ page-break-before: always; }}
@@ -211,7 +217,7 @@ code {{ font: 8.5pt "JetBrains Mono", Consolas, monospace; background: #f7f7f8; 
 <div class="kpis">
   <div class="kpi"><b>{lpass}/{len(lr)}</b><span>attack tests — local server, logged in</span></div>
   <div class="kpi"><b>{vpass}/{len(vr)}</b><span>attack tests — live Render site</span></div>
-  <div class="kpi"><b>{zap_counts['High']}/{zap_counts['Medium']}</b><span>OWASP ZAP high / medium alerts (live)</span></div>
+  <div class="kpi"><b>{zap_counts['High']}/{zap_counts['Medium']}</b><span>OWASP ZAP high / medium alerts (live), all assessed</span></div>
   <div class="kpi"><b>{len(b_app) + len(pip_vulns) + npm_total}</b><span>code & dependency issues left (Bandit, pip-audit, npm)</span></div>
 </div>
 <p class="verdict">{E(verdict)}</p>
@@ -223,7 +229,7 @@ silently come back.</p>
 <p>The remaining items (section 5) are improvements and one action for the owner: <b>change the admin password in Render</b>,
 because the current one was shared in a chat during setup.</p>
 
-<h2>2. Scope and method</h2>
+<h2 class="break">2. Scope and method</h2>
 <div class="two"><div>
 <h3>What was tested</h3>
 <p>The full application: shop, cart and orders, login, admin management (create, suspend, reset), backoffice

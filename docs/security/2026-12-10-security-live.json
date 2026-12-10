@@ -1,0 +1,192 @@
+{
+ "target": "https://chicora-a3ee.onrender.com/",
+ "when": "2026-12-10 20:35 UTC",
+ "results": [
+  {
+   "ok": true,
+   "category": "Headers",
+   "check": "Home page served",
+   "detail": "HTTP 200"
+  },
+  {
+   "ok": true,
+   "category": "Headers",
+   "check": "Content-Security-Policy restricts scripts to the site",
+   "detail": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self';"
+  },
+  {
+   "ok": true,
+   "category": "Headers",
+   "check": "Clickjacking blocked (frame-ancestors 'none' + X-Frame-Options DENY)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Headers",
+   "check": "MIME sniffing disabled (X-Content-Type-Options: nosniff)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Headers",
+   "check": "Referrer-Policy set",
+   "detail": "strict-origin-when-cross-origin"
+  },
+  {
+   "ok": true,
+   "category": "Headers",
+   "check": "Cross-origin isolation headers (COOP + CORP same-origin)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Headers",
+   "check": "No third-party hosts in the CSP (fonts self-hosted)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Headers",
+   "check": "Permissions-Policy blocks camera/microphone/geolocation",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Headers",
+   "check": "Server header does not leak a version number",
+   "detail": "cloudflare"
+  },
+  {
+   "ok": true,
+   "category": "Transport",
+   "check": "HSTS enabled (Strict-Transport-Security)",
+   "detail": "max-age=31536000; includeSubDomains"
+  },
+  {
+   "ok": true,
+   "category": "Transport",
+   "check": "Plain HTTP redirects to HTTPS",
+   "detail": "HTTP 301 \u2192 https://chicora-a3ee.onrender.com/"
+  },
+  {
+   "ok": true,
+   "category": "Headers",
+   "check": "API responses are not cached (Cache-Control: no-store)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "CSRF",
+   "check": "State-changing request without the X-Chicora header is refused",
+   "detail": "HTTP 403"
+  },
+  {
+   "ok": true,
+   "category": "CSRF",
+   "check": "Classic cross-site form POST is refused",
+   "detail": "HTTP 403"
+  },
+  {
+   "ok": true,
+   "category": "CORS",
+   "check": "No cross-origin access granted (no Access-Control-Allow-Origin)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Access control",
+   "check": "All 13 backoffice endpoints require login (401)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Access control",
+   "check": "Anonymous visitor has no session",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Data exposure",
+   "check": "Public catalogue leaks no internal fields",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Authentication",
+   "check": "Unknown account gives the same generic error (no user enumeration)",
+   "detail": "HTTP 401 invalid_credentials"
+  },
+  {
+   "ok": true,
+   "category": "Authentication",
+   "check": "Brute force throttled after 5 failures (429)",
+   "detail": "codes [401, 401, 401, 401, 429, 429]"
+  },
+  {
+   "ok": true,
+   "category": "Authentication",
+   "check": "Forged X-Forwarded-For cannot bypass the throttle",
+   "detail": "codes [401, 401, 401, 401, 401, 429, 429]"
+  },
+  {
+   "ok": true,
+   "category": "Authentication",
+   "check": "Forged password-reset token refused",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Authentication",
+   "check": "Oversized reset token refused",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Injection",
+   "check": "Search input is never reflected as HTML (JSON only)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Error handling",
+   "check": "Malformed JSON \u2192 clean 4xx, no stack trace",
+   "detail": "HTTP 400"
+  },
+  {
+   "ok": true,
+   "category": "Injection",
+   "check": "SQL-style payload in an id \u2192 rejected, no error",
+   "detail": "HTTP 403 \u2014 blocked earlier by the hosting firewall"
+  },
+  {
+   "ok": true,
+   "category": "Injection",
+   "check": "Order form validates the phone number server-side",
+   "detail": "HTTP 400 invalid_customer"
+  },
+  {
+   "ok": true,
+   "category": "Input limits",
+   "check": "Oversized request body (7 MB) refused",
+   "detail": "HTTP 413"
+  },
+  {
+   "ok": true,
+   "category": "Files",
+   "check": "No source code, secrets, data or system files reachable (11 paths tried)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Files",
+   "check": "Unknown upload \u2192 404 JSON (no directory listing)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "category": "Session",
+   "check": "Authenticated checks skipped (no credentials given)",
+   "detail": "read-only run"
+  }
+ ]
+}
