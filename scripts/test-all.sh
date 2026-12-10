@@ -15,7 +15,7 @@ echo "== 2/3 Frontend type-check + build"
 echo "== 3/3 Browser regression test"
 DATA="$(mktemp -d)"
 export ADMIN_EMAIL="e2e@chicora.tn" ADMIN_PASSWORD="E2e-$(date +%s)-pass9"
-(cd "$ROOT/backend" && FLASK_ENV=development DATA_DIR="$DATA" FRONTEND_DIST="$ROOT/frontend/dist" \
+(cd "$ROOT/backend" && PROXY_HOPS=0 FLASK_ENV=development DATA_DIR="$DATA" FRONTEND_DIST="$ROOT/frontend/dist" \
   "$PY" -m gunicorn wsgi:app --bind "127.0.0.1:$PORT" --workers 1 --threads 4 --log-level warning) &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$DATA"' EXIT

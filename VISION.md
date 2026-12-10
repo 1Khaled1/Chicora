@@ -103,7 +103,7 @@ over. Email delivery is Phase 3.
 - [x] Accessoires department, new items only (enforced by the API; no Neuf/Occasion switch in the shop)
 - [x] Departments and categories managed in the backoffice (*Rayons & catégories*): create a tab with its icon, drawing, colour and rules (new only, sizes, warranty, "Seconde main"/"Occasion"), reorder, hide, delete when empty; add/remove categories
 - [x] Backend tests (`backend/tests`)
-- [x] Security testing: Bandit, pip-audit, npm audit, 31 attack tests (`scripts/security_check.py`) on every push, plus attack tests + OWASP ZAP against the live Render site (`.github/workflows/security.yml`, also weekly); PDF report in `docs/security/`
+- [x] Security testing: Bandit, pip-audit, npm audit, 33 attack tests (`scripts/security_check.py`) on every push, plus attack tests + OWASP ZAP against the live Render site (`.github/workflows/security.yml`, also weekly); PDF report in `docs/security/`
 - [x] Browser regression test of the whole app (`tests/e2e/regression.cjs`, 56 checks) + `scripts/test-all.sh` + GitHub Actions on every push
 - [x] Docker image + Render web service
 - [ ] Set a custom domain (optional)
@@ -191,3 +191,8 @@ over. Email delivery is Phase 3.
 - **2026-12-10** — Security pass: Flask 3.1.2 → 3.1.3 (CVE-2026-27205), pytest → 9.2.0
   (CVE-2025-71176) and moved to dev-only requirements; attack-test script; security
   workflow with live Render scan; `/api/health` reports the deployed commit.
+- **2026-12-10** — Security fixes from the review: rate limits used the first
+  `X-Forwarded-For` entry, which a client can forge to dodge the login throttle — now the
+  proxy-verified address (`PROXY_HOPS`); password spraying limited to 20 failures / 5 min
+  per IP; orders limited to 5 / 10 min per IP. Live scan: 27/28, the "failure" was Render's
+  firewall blocking an SQL-injection probe (403) before the app.

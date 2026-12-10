@@ -8,7 +8,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 from .media import LOCAL_URL_RE, product_images, remove_if_orphan
 
 MAX_IMAGES = 8
-from .security import error, login_required, new_id, now
+from .security import client_ip, error, login_required, new_id, now, order_limit
 from .departments import PALETTES, active_dept_keys, categories_of, category_labels, get_dept
 from .taxonomy import ensure_brand, type_exists, types_by_key
 
@@ -84,6 +84,8 @@ def get_product(pid):
 
 @bp.post("/orders")
 def create_order():
+    if order_limit.exceeded(client_ip()):
+        return error("too_many_orders", 429)
     body = request.get_json(silent=True) or {}
     cust = body.get("customer") or {}
     name = str(cust.get("name", "")).strip()[:80]
@@ -121,6 +123,7 @@ def create_order():
         p = store.get("products", ln["product_id"])
         store.update("products", p["id"], {"stock": p["stock"] - ln["qty"]})
 
+    order_limit.hit(client_ip())
     order = store.insert("orders", {
         "id": new_id(), "number": f"CH-{now() % 1000000:06d}",
         "customer": {"name": name, "phone": phone, "city": city, "address": address},

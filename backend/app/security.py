@@ -85,10 +85,41 @@ class LoginThrottle:
 throttle = LoginThrottle()
 
 
+class RateLimit:
+    """Sliding-window counter per key (in memory; one gunicorn worker in Phase 1)."""
+
+    def __init__(self, limit: int, window: int):
+        self.limit, self.window = limit, window
+        self._hits: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    def exceeded(self, key: str) -> bool:
+        cutoff = time.time() - self.window
+        with self._lock:
+            hits = [t for t in self._hits.get(key, []) if t > cutoff]
+            self._hits[key] = hits
+            return len(hits) >= self.limit
+
+    def hit(self, key: str) -> None:
+        with self._lock:
+            self._hits.setdefault(key, []).append(time.time())
+
+    def clear(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+# Password spraying: many emails from one address. 20 failed logins / 5 min per IP.
+login_ip_limit = RateLimit(20, 300)
+# Fake-order flooding: 5 orders / 10 min per IP is plenty for a real customer.
+order_limit = RateLimit(5, 600)
+
+
 def client_ip() -> str:
-    # Render puts the real client first in X-Forwarded-For
-    fwd = request.headers.get("X-Forwarded-For", "")
-    return fwd.split(",")[0].strip() or (request.remote_addr or "?")
+    # ProxyFix(x_for=1) already replaced remote_addr with the address Render's proxy saw.
+    # Never read X-Forwarded-For ourselves: its first entries are written by the client
+    # and would let an attacker pick a new "IP" for every request.
+    return request.remote_addr or "?"
 
 
 # --- session -> current user ---------------------------------------------------

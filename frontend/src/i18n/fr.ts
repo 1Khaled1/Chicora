@@ -201,6 +201,7 @@ export const fr = {
   "err.network": "Serveur injoignable. Vérifiez votre connexion.",
   "err.invalid_credentials": "E-mail ou mot de passe incorrect.",
   "err.account_suspended": "Ce compte est suspendu. Contactez un super-administrateur.",
+  "err.too_many_orders": "Trop de commandes en peu de temps. Réessayez dans quelques minutes.",
   "err.too_many_attempts": "Trop de tentatives. Réessayez dans 5 minutes.",
   "err.missing_fields": "Merci de remplir tous les champs obligatoires.",
   "err.password_too_short": "Mot de passe trop court (10 caractères minimum).",

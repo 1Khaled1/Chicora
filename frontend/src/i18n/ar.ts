@@ -203,6 +203,7 @@ export const ar: Dict = {
   "err.network": "تعذر الاتصال بالخادم. تحقق من اتصالك.",
   "err.invalid_credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   "err.account_suspended": "هذا الحساب موقوف. اتصل بمشرف عام.",
+  "err.too_many_orders": "طلبات كثيرة في وقت قصير. أعد المحاولة بعد بضع دقائق.",
   "err.too_many_attempts": "محاولات كثيرة. أعد المحاولة بعد 5 دقائق.",
   "err.missing_fields": "يرجى ملء جميع الحقول المطلوبة.",
   "err.password_too_short": "كلمة المرور قصيرة جدًا (10 أحرف على الأقل).",

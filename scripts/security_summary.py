@@ -39,8 +39,9 @@ def checks(path: str, label: str) -> None:
     for r in res:
         print(f"| {'✅' if r['ok'] else '❌'} | {r['category']} | {r['check']} | {r['detail'][:80].replace('|', '\\|')} |")
     print()
-    note(f"{label}: {len(res) - len(failed)}/{len(res)} passed",
-         [f"FAIL [{r['category']}] {r['check']} — {r['detail']}" for r in failed] or ["all checks passed"],
+    # every result, one per line, so they can be read through the API without artifacts
+    note(f"{label}: {len(res) - len(failed)}/{len(res)} passed ({d['when']})",
+         [f"{'PASS' if r['ok'] else 'FAIL'} | {r['category']} | {r['check']} | {r['detail'][:160]}" for r in res],
          "error" if failed else "notice")
 
 

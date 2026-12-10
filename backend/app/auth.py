@@ -6,7 +6,7 @@ from flask import Blueprint, current_app, g, jsonify, request, session
 
 from .security import (
     client_ip, error, hash_password, hash_token, login_required, now,
-    password_problem, public_user, throttle, verify_password,
+    login_ip_limit, password_problem, public_user, throttle, verify_password,
 )
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -22,7 +22,7 @@ def login():
     ip = client_ip()
     if not email or not password:
         return error("missing_fields")
-    if throttle.blocked(ip, email):
+    if throttle.blocked(ip, email) or login_ip_limit.exceeded(ip):
         return error("too_many_attempts", 429)
 
     store = current_app.store
@@ -30,6 +30,7 @@ def login():
     ok = verify_password(user["password_hash"] if user else _DUMMY_HASH, password)
     if not user or not ok:
         throttle.fail(ip, email)
+        login_ip_limit.hit(ip)
         return error("invalid_credentials", 401)
     if user.get("status") != "active":
         # Only revealed after a correct password, so it does not leak which emails exist.

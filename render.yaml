@@ -10,6 +10,8 @@ services:
     envVars:
       - key: SECRET_KEY
         generateValue: true
+      - key: PROXY_HOPS   # proxies appending to X-Forwarded-For (Render: 1)
+        value: "1"
       - key: STORAGE_BACKEND
         value: json
       - key: ADMIN_EMAIL

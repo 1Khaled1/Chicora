@@ -18,7 +18,9 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.config.from_object(Config)
     if overrides:
         app.config.update(overrides)
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    # Number of proxies in front of the app that append to X-Forwarded-For (Render: 1).
+    hops = int(os.environ.get("PROXY_HOPS", "1"))
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=hops)
 
     app.store = make_store(app.config)
     seed(app.store, app.config)
@@ -30,6 +32,18 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.register_blueprint(media.bp)
     app.register_blueprint(taxonomy.bp)
     app.register_blueprint(departments.bp)
+
+    logged_hops = []
+
+    @app.before_request
+    def _log_proxy_hops():
+        # once per process: how many entries the proxies put in X-Forwarded-For (no addresses
+        # logged). Lets us check PROXY_HOPS matches the hosting without exposing visitors.
+        if not logged_hops:
+            raw = request.environ.get("werkzeug.proxy_fix.orig", {}).get("HTTP_X_FORWARDED_FOR")
+            logged_hops.append(1)
+            app.logger.info("proxy check: X-Forwarded-For has %d entr(ies); PROXY_HOPS=%d",
+                            len([x for x in (raw or "").split(",") if x.strip()]), hops)
 
     app.before_request(csrf_guard)
     app.before_request(load_current_user)

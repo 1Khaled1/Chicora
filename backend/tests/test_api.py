@@ -1,7 +1,7 @@
 import pytest
 
 from app import create_app
-from app.security import throttle
+from app.security import login_ip_limit, order_limit, throttle
 
 H = {"X-Chicora": "1"}
 ADMIN = ("boss@chicora.tn", "SuperSecret123")
@@ -10,6 +10,8 @@ ADMIN = ("boss@chicora.tn", "SuperSecret123")
 @pytest.fixture()
 def app(tmp_path):
     throttle._fails.clear()
+    login_ip_limit.clear()
+    order_limit.clear()
     return create_app({
         "DATA_DIR": tmp_path, "TESTING": True, "SESSION_COOKIE_SECURE": False,
         "BOOTSTRAP_ADMIN_EMAIL": ADMIN[0], "BOOTSTRAP_ADMIN_PASSWORD": ADMIN[1],
@@ -349,3 +351,28 @@ def test_several_photos(client):
     assert r["images"] == ["https://example.com/y.jpg"] and client.get(b).status_code == 404
     seeded = [x for x in client.get("/api/products").json["products"] if x["name_fr"] == "Robe fluide en lin"]
     assert seeded and seeded[0]["images"] == []  # demo items: no photo → SVG drawing
+
+
+def test_forged_forwarded_for_does_not_bypass_throttle(client):
+    # The attacker writes a new fake address each time; the hosting proxy appends the real
+    # one ("fake, real"), exactly as Render does. The limit must follow the real address.
+    codes = [client.post("/api/auth/login", json={"email": ADMIN[0], "password": "nope-nope-1"},
+                         headers={**H, "X-Forwarded-For": f"10.0.0.{i}, 203.0.113.9"}).status_code
+             for i in range(7)]
+    assert codes[-1] == 429, codes
+
+
+def test_password_spraying_limited_per_ip(client):
+    codes = [client.post("/api/auth/login", json={"email": f"user{i}@x.tn", "password": "nope-nope-1"},
+                         headers=H).status_code for i in range(22)]
+    assert codes[:20] == [401] * 20 and codes[-1] == 429
+
+
+def test_order_flood_limited(client):
+    pid = next(p for p in client.get("/api/products").json["products"] if p["stock"] >= 10)["id"]
+    order = {"customer": {"name": "A", "phone": "+216 22 333 444", "city": "T", "address": "R"},
+             "items": [{"product_id": pid, "size": "", "qty": 1}]}
+    sizes = next(p for p in client.get("/api/products").json["products"] if p["id"] == pid)["sizes"]
+    order["items"][0]["size"] = sizes[0] if sizes else ""
+    codes = [client.post("/api/orders", json=order, headers=H).status_code for _ in range(6)]
+    assert codes[:5] == [201] * 5 and codes[5] == 429

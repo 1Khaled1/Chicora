@@ -149,6 +149,10 @@ def run(base: str, email: str | None, password: str | None, allow_writes: bool) 
         s, _, b = c.json("POST", "/api/auth/login", {"email": victim, "password": "Wrong-pass-123"}, headers=W)
         codes.append(s)
     record("Authentication", "Brute force throttled after 5 failures (429)", codes[-1] == 429, f"codes {codes}")
+    victim2 = f"nobody-{secrets.token_hex(4)}@example.tn"
+    codes = [c.json("POST", "/api/auth/login", {"email": victim2, "password": "Wrong-pass-123"},
+                    headers=W | {"X-Forwarded-For": f"198.51.100.{i}"})[0] for i in range(7)]
+    record("Authentication", "Forged X-Forwarded-For cannot bypass the throttle", codes[-1] == 429, f"codes {codes}")
     s, _, b = c.json("GET", f"/api/auth/reset-password/check?token={secrets.token_urlsafe(32)}")
     record("Authentication", "Forged password-reset token refused", s == 400 and b.get("error") == "invalid_token")
     s, _, b = c.json("POST", "/api/auth/reset-password", {"token": "x" * 300, "password": "Abcdefgh12345"}, headers=W)
@@ -162,7 +166,8 @@ def run(base: str, email: str | None, password: str | None, allow_writes: bool) 
     s, _, body = c.req("POST", "/api/orders", raw=b"{not json", headers=W | {"Content-Type": "application/json"})
     record("Error handling", "Malformed JSON → clean 4xx, no stack trace", 400 <= s < 500 and b"Traceback" not in body, f"HTTP {s}")
     s, _, body = c.req("GET", "/api/products/" + urllib.request.quote("' OR 1=1 --"))
-    record("Injection", "SQL-style payload in an id → 404, no error", s == 404 and b"Traceback" not in body, f"HTTP {s}")
+    record("Injection", "SQL-style payload in an id → rejected, no error", s in (403, 404) and b"Traceback" not in body,
+           "HTTP 404 from the app" if s == 404 else ("HTTP 403 — blocked earlier by the hosting firewall" if s == 403 else f"HTTP {s}"))
     s, _, b = c.json("POST", "/api/orders", {"customer": {"name": "x", "phone": "<img src=x>", "city": "x", "address": "x"},
                                              "items": [{"product_id": "x"}]}, headers=W)
     record("Injection", "Order form validates the phone number server-side", s == 400, f"HTTP {s} {b.get('error')}")
@@ -212,6 +217,10 @@ def run(base: str, email: str | None, password: str | None, allow_writes: bool) 
                                                                 "price": 0.01, "unit_price": 0.01}]}, headers=W)
             record("Business logic", "Order price comes from the server, not the browser",
                    s == 201 and b["order"]["total"] == prod["price"], f"total {b.get('order', {}).get('total')} vs {prod['price']}")
+            order = {"customer": {"name": "Sec", "phone": "+216 22 000 000", "city": "T", "address": "A"},
+                     "items": [{"product_id": prod["id"], "qty": 1, "size": (prod["sizes"] or [""])[0]}]}
+            codes = [c.json("POST", "/api/orders", order, headers=W)[0] for _ in range(6)]
+            record("Abuse", "Order flooding limited per visitor (429)", codes[-1] == 429, f"codes {codes}", "medium")
         c.json("POST", "/api/auth/logout", {}, headers=W)
         s, _, b = c.json("GET", "/api/admin/stats")
         record("Session", "Logout ends the session", s == 401)
