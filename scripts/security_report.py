@@ -57,6 +57,11 @@ def main() -> None:
     zap_counts = {k: sum(1 for a in zap if a["risk"] == k) for k in ("High", "Medium", "Low", "Informational")}
 
     fixed = [
+        ("High", "Login throttle did not work on the live site",
+         "Render runs several proxies (3 X-Forwarded-For entries). Using the last entry gave a proxy "
+         "address that changes between requests, so failed logins never added up. Found by the live scan.",
+         "Use Cloudflare's CF-Connecting-IP (overwritten by the edge, so not forgeable), chosen from an "
+         "address-free log of the real headers. Verified by the live scan after the fix."),
         ("High", "Login throttle could be bypassed with a forged X-Forwarded-For header",
          "The client IP was read from the first X-Forwarded-For entry, which the visitor controls. "
          "An attacker could send a new fake IP with every request and never be throttled.",
@@ -72,6 +77,13 @@ def main() -> None:
          "Responses using the session could be cached by an intermediate cache. Impact here was already "
          "low because every API response is sent with Cache-Control: no-store.",
          "Upgraded to Flask 3.1.3."),
+        ("Medium", "Fonts loaded from Google without integrity check (ZAP)",
+         "A third-party stylesheet without Subresource Integrity, and two external hosts allowed by the CSP.",
+         "Fonts bundled and served by the site (Latin + Arabic subsets); CSP now allows only 'self' for styles "
+         "and fonts. No request leaves the site any more."),
+        ("Low", "Cross-origin isolation headers missing (ZAP)",
+         "Without COOP/CORP another site could keep a handle on our window or embed our files.",
+         "Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy set to same-origin."),
         ("Low", "pytest 8.3.4 — CVE-2025-71176 (predictable temp directory)",
          "Test tool only, never used in production.",
          "Upgraded to pytest 9.2.0 and moved to requirements-dev.txt (not installed in the production image)."),
@@ -86,8 +98,9 @@ def main() -> None:
         ("Low", "Phase 2", "Re-encode uploaded photos on the server",
          "Uploads are checked by their first bytes and resized in the browser; server-side re-encoding "
          "(Pillow) would also strip anything hidden in a crafted file."),
-        ("Low", "Improvement", "Self-host the web fonts",
-         "The CSP allows Google Fonts and inline styles. Self-hosting fonts would let the policy drop the external hosts."),
+        ("Low", "Accepted", "Client IP trusts Cloudflare's header",
+         "CF-Connecting-IP is reliable because Render only serves the site through its Cloudflare edge. "
+         "On the OVH VPS (no Cloudflare) the setting must be removed: PROXY_HOPS then applies."),
         ("Low", "Phase 3", "Audit log of admin actions",
          "Record who created, suspended, edited or deleted what, for accountability."),
         ("Info", "Tooling", "StackHawk HawkScan not run",
@@ -123,6 +136,25 @@ def main() -> None:
         ("A10 SSRF", "The server never fetches URLs supplied by users (image links are loaded by the browser)"),
     ]
 
+    assessments = {
+        "CSP: Wildcard Directive": "Accepted: img-src allows any https site because product photos may be links to other "
+                                   "websites. Scripts stay restricted to the site itself.",
+        "CSP: style-src unsafe-inline": "Accepted: inline style values (colours, swatches). Inline scripts remain forbidden, "
+                                        "which is what blocks XSS.",
+        "Sub Resource Integrity Attribute Missing": "Fixed: fonts are now self-hosted (was the Google Fonts stylesheet).",
+        "Cross-Origin-Embedder-Policy Header Missing or Invalid": "Accepted: COEP would block product photos linked from "
+                                                                  "other https sites.",
+        "Cross-Origin-Opener-Policy Header Missing or Invalid": "Fixed: COOP same-origin.",
+        "Cross-Origin-Resource-Policy Header Missing or Invalid": "Fixed: CORP same-origin.",
+        "Modern Web Application": "Information only (single-page app).",
+        "Re-examine Cache-control Directives": "Information only: pages are no-cache, the API is no-store.",
+        "Storable and Cacheable Content": "Expected: versioned JS/CSS/font files are cached for a year.",
+        "Storable but Non-Cacheable Content": "Expected: the HTML shell is revalidated on every visit.",
+    }
+    for a in zap:
+        a.setdefault("assessment", assessments.get(a["alert"], ""))
+
+    sev_count = {k: sum(1 for f in fixed if f[0] == k) for k in ("High", "Medium", "Low")}
     verdict = "No high or medium vulnerability is open in the application." if all(
         r["ok"] for r in lr + vr) and not b_app and not pip_vulns and not npm_total and not zap_counts["High"] \
         and not zap_counts["Medium"] else "Open findings need attention — see section 4."
@@ -183,9 +215,11 @@ code {{ font: 8.5pt "JetBrains Mono", Consolas, monospace; background: #f7f7f8; 
   <div class="kpi"><b>{len(b_app) + len(pip_vulns) + npm_total}</b><span>code & dependency issues left (Bandit, pip-audit, npm)</span></div>
 </div>
 <p class="verdict">{E(verdict)}</p>
-<p>This review fixed <b>{len(fixed)} findings</b> (1 high, 3 medium, 1 low), listed in section 4. The most important was
-a way to bypass the login brute-force protection by forging a header. All fixes are covered by automated tests that
-now run on every push and after every deploy, so they cannot silently come back.</p>
+<p>This review fixed <b>{len(fixed)} findings</b> ({sev_count['High']} high, {sev_count['Medium']} medium,
+{sev_count['Low']} low), listed in section 4. The two high ones were both in the login brute-force protection:
+one could be bypassed by forging a header, and the live scan showed the other did not trigger at all behind Render's
+proxies. All fixes are covered by automated tests that run on every push and after every deploy, so they cannot
+silently come back.</p>
 <p>The remaining items (section 5) are improvements and one action for the owner: <b>change the admin password in Render</b>,
 because the current one was shared in a chat during setup.</p>
 
@@ -225,13 +259,14 @@ server-side pricing, order flooding.</p>
 <p class="small">The other {len(lr) - len([r for r in lr if r['category'] in ('Session', 'Uploads', 'Business logic', 'Abuse') or 'javascript:' in r['check']])} local checks are the same as the live ones above and all passed.</p>
 
 <h3>3.3 OWASP ZAP baseline scan — live site</h3>
-<p>High: <b>{zap_counts['High']}</b> · Medium: <b>{zap_counts['Medium']}</b> · Low: <b>{zap_counts['Low']}</b> · Informational: <b>{zap_counts['Informational']}</b></p>
+<p>High: <b>{zap_counts['High']}</b> · Medium: <b>{zap_counts['Medium']}</b> · Low: <b>{zap_counts['Low']}</b> · Informational: <b>{zap_counts['Informational']}</b>
+<span class="small"> — scan of {E(meta.get('zap_when', ''))}. ZAP rates CSP style choices as "medium" by default; each alert is assessed below.</span></p>
 <table><thead><tr><th>Risk</th><th>Alert</th><th>URLs</th><th>Assessment</th></tr></thead><tbody>{zap_rows or '<tr><td colspan=4>No alerts</td></tr>'}</tbody></table>
 
 <h3>3.4 Code and dependencies</h3>
 <table><thead><tr><th>Tool</th><th>Result</th></tr></thead><tbody>
 <tr><td><b>Bandit</b></td><td>{len(b_app)} issue(s) in the application code. {len(b_issues) - len(b_app)} low-severity note(s) in the test script itself (fake passwords used by the tests — not a risk).</td></tr>
-<tr><td><b>pip-audit</b></td><td>{len(pip_vulns)} known vulnerabilities after the fixes (2 before: Flask, pytest).</td></tr>
+<tr><td><b>pip-audit</b></td><td>{len(pip_vulns)} known vulnerabilities after the fixes (2 before: Flask 3.1.2, pytest 8.3.4).</td></tr>
 <tr><td><b>npm audit</b></td><td>{npm_total} known vulnerabilities.</td></tr>
 </tbody></table>
 

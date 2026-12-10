@@ -206,3 +206,5 @@ over. Email delivery is Phase 3.
   the visitor → `CLIENT_IP_HEADER=CF-Connecting-IP` set on Render (render.yaml). ZAP follow-up:
   fonts self-hosted (SRI alert gone, CSP without Google hosts), COOP + CORP headers added.
   35/35 attack tests locally.
+- **2026-12-10** — Report content: today's 8 fixed findings and an assessment for every
+  OWASP ZAP alert (fixed / accepted with reason).
