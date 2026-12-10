@@ -68,6 +68,14 @@ export async function catalogPage({ view, query }: Ctx) {
   };
   $<HTMLSelectElement>("#sort", view)!.onchange = (e) => (location.hash = link({ sort: (e.target as HTMLSelectElement).value }));
 
+  // On a phone the switches scroll sideways: bring the selected button into view.
+  view.querySelectorAll<HTMLElement>(".seg").forEach((seg) => {
+    const on = seg.querySelector<HTMLElement>(".seg-btn.on");
+    if (on && seg.scrollWidth > seg.clientWidth) {
+      const ltr = document.documentElement.dir !== "rtl";
+      seg.scrollLeft = ltr ? on.offsetLeft - 8 : -(seg.scrollWidth - on.offsetLeft - on.offsetWidth - 8);
+    }
+  });
   const results = $("#results", view)!;
   try {
     const qs = new URLSearchParams({ department, condition, category, sort, q }).toString();

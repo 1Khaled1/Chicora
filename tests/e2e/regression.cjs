@@ -91,6 +91,24 @@ const PHOTO2 = makePhoto(path.join(tmp, 'photo2.png'), 900, 900, 120);
   await m.goto(B + '#/shop?department=appliances'); await m.waitForTimeout(700);
   check('Arabic: department and categories from the data', (await m.locator('.page-head h1').textContent()) === 'أجهزة كهرومنزلية' && (await m.locator('.chips .chip').first().textContent()) === 'المطبخ');
 
+  // ---------- phones: no page may be wider than the screen (reported on iPhone) ----------
+  const narrow = await mk({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+  const tooWide = [];
+  for (const lang of ['fr', 'ar']) {
+    await narrow.goto(B); await narrow.evaluate((l) => localStorage.setItem('chicora.lang', l), lang);
+    for (const path of ['#/', '#/shop', '#/shop?condition=used', '#/shop?department=fashion', '#/shop?department=appliances&condition=used',
+      '#/shop?department=accessories', '#/cart', '#/login']) {
+      await narrow.goto(B + path); await narrow.reload(); await narrow.waitForTimeout(400);
+      const w = await narrow.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      if (w[0] > w[1]) tooWide.push(`${lang} ${path} ${w[0]}px`);
+    }
+  }
+  check('Phones (360px): no page wider than the screen, FR + AR', tooWide.length === 0, tooWide.join(', '));
+  await narrow.goto(B + '#/shop?department=accessories'); await narrow.reload(); await narrow.waitForTimeout(400);
+  check('Phones: the selected department is scrolled into view', await narrow.evaluate(() => {
+    const r = document.querySelector('.seg .seg-btn.on').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth;
+  }));
+
   // ---------- auth ----------
   await login(p, ADMIN, 'wrong-password-1');
   check('Login: wrong password refused', (await p.locator('.form-error').textContent()).includes('incorrect'));

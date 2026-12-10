@@ -2215,3 +2215,39 @@ body.in-admin #footer {
 .pd-thumb.on {
   border: 2px solid var(--orange);
 }
+
+/* ---------- never wider than the screen (phones) ---------- */
+html {
+  overflow-x: hidden; /* safety net: the page itself never scrolls sideways */
+}
+.filters > * {
+  min-width: 0;
+  max-width: 100%;
+}
+/* a switch with more buttons than the width allows scrolls inside its own box */
+.seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+.seg::-webkit-scrollbar {
+  display: none;
+}
+.seg-btn {
+  flex: none;
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
+.chips {
+  max-width: 100%;
+}
+.page-head {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.page-head h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
