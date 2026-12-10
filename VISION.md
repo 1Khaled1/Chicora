@@ -196,3 +196,5 @@ over. Email delivery is Phase 3.
   proxy-verified address (`PROXY_HOPS`); password spraying limited to 20 failures / 5 min
   per IP; orders limited to 5 / 10 min per IP. Live scan: 27/28, the "failure" was Render's
   firewall blocking an SQL-injection probe (403) before the app.
+- **2026-12-10** — Security report generator: `scripts/security_report.py` (HTML from the
+  tool outputs) + `scripts/html_to_pdf.cjs` (A4 PDF via Chromium).
