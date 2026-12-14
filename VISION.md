@@ -63,7 +63,8 @@ frontend/  (Vite build → frontend/dist)
 backend/
   app/auth.py       login / logout / me / change-password / reset-password
   app/admins.py     super-admin only: create, suspend, activate, reset link
-  app/catalog.py    public catalogue, orders, backoffice CRUD + stats
+  app/catalog.py    public catalogue, backoffice product CRUD + stats
+  app/orders.py     orders: checkout, delivery statuses + history, customer tracking
   app/media.py      photo upload (JPEG/PNG/WebP, 5 MB) and /uploads/<name>
   app/taxonomy.py   product types and brand suggestions (built-ins seeded on first boot)
   app/departments.py departments (shop tabs) + categories, with per-department rules
@@ -102,9 +103,10 @@ over. Email delivery is Phase 3.
 - [x] Product types managed in the backoffice (create from the product form or *Types & marques*, FR + AR names, SVG drawing); brand suggestions pre-filled (Nike, Adidas, Chanel, Samsung, Bosch…) and auto-extended
 - [x] Accessoires department, new items only (enforced by the API; no Neuf/Occasion switch in the shop)
 - [x] Departments and categories managed in the backoffice (*Rayons & catégories*): create a tab with its icon, drawing, colour and rules (new only, sizes, warranty, "Seconde main"/"Occasion"), reorder, hide, delete when empty; add/remove categories
+- [x] Orders: detail page (customer, phone with call/WhatsApp, delivery address, note, items, total), search, status filters, delivery statuses with history (who/when), carrier + tracking number, internal note, print; customers follow their order at `#/suivi` (number + phone)
 - [x] Backend tests (`backend/tests`)
 - [x] Security testing: Bandit, pip-audit, npm audit, 33 attack tests (`scripts/security_check.py`) on every push, plus attack tests + OWASP ZAP against the live Render site (`.github/workflows/security.yml`, also weekly); PDF report in `docs/security/`
-- [x] Browser regression test of the whole app (`tests/e2e/regression.cjs`, 61 checks) + `scripts/test-all.sh` + GitHub Actions on every push
+- [x] Browser regression test of the whole app (`tests/e2e/regression.cjs`, 66 checks) + `scripts/test-all.sh` + GitHub Actions on every push
 - [x] Docker image + Render web service
 - [ ] Set a custom domain (optional)
 
@@ -137,6 +139,7 @@ over. Email delivery is Phase 3.
 | 2026-12-09 | Types and brands are data, not code | Admins can add a type without a deploy. A custom type reuses one of the built-in drawings and inherits its behaviour (e.g. the shoe drawing gives EU 20–48 sizes). Brands stay free text on the product; the list is only suggestions, extended automatically when a new brand is saved. |
 | 2026-12-09 | Accessoires is its own department and new-only | Bags and scarves moved out of *Vêtements › Accessoires* (that category was removed) so the same items are not listed twice. `NEW_ONLY` in `catalog.py` forces `condition = new` server-side. |
 | 2026-12-09 | Departments and categories are data (`departments`, `categories` collections) | The owner adds tabs like *Accessoires* from the backoffice. Each department record carries its rules (`new_only`, `has_sizes`, `has_warranty`, `used_word`) which the API enforces and the product form follows. A new department starts with one category and one generic type so it is usable at once. Deleting is refused while products exist; hiding is the safe alternative. The shop menu falls back to the hamburger when the tabs no longer fit. |
+| 2026-12-14 | Order statuses follow the real delivery steps and keep a history | pending → confirmed → preparing → handed_over → tracking_available → in_delivery → delivered (+ cancelled, final, restocks). The tracking number is required from "numéro de suivi disponible". Each change records who and when; customers see the same steps (without address or internal note) with their order number + phone. Old `shipped` orders read as `handed_over`. |
 | 2026-12-10 | Security is tested continuously, not once | Static analysis and dependency audits catch known flaws in our code and libraries; `security_check.py` attacks the running app (CSRF, access control, brute force, traversal, injection, uploads, headers) read-only against production; ZAP adds an independent passive scan. Test tools live in `requirements-dev.txt`, never in the production image. |
 | 2026-12-10 | One command runs every test (`scripts/test-all.sh`) and CI runs it on each push | The browser test starts from a fresh server and covers every feature the owner asked for, so a change that breaks an earlier feature is caught before it reaches Render. Every new feature adds its own checks. |
 | 2026-12-09 | gunicorn with 1 worker | JSON store and login throttle live in one process. Revisit in Phase 2. |
@@ -214,8 +217,16 @@ over. Email delivery is Phase 3.
 - **2026-12-10** — Fix (reported on iPhone): the department switch was wider than the phone
   and pushed the whole shop page sideways (427px on a 390px screen). Switches now scroll
   inside their own box, the selected one is scrolled into view, the page can never scroll
-  sideways. Browser test checks every shop page at 360px in FR + AR (61 checks).
+  sideways. Browser test checks every shop page at 360px in FR + AR (66 checks).
 - **2026-12-10** — Phones: the shop filter bar is replaced by one "Filtres" button at the top
   right (badge = number of active filters) opening a bottom panel: search, department,
   condition (hidden for new-only departments), categories of the chosen department, sort,
   "Effacer" and "Voir les résultats". Computers keep the bar.
+- **2026-12-14** — Reported: the admin could not find orders. Logs showed his phone never
+  opened the orders page: on phones the backoffice menu was an unlabelled icon strip with
+  "Commandes" off-screen, and the dashboard count was not clickable. Fixed: labelled phone
+  menu with Commandes second, clickable dashboard tiles + list of orders to process. New:
+  order detail page, search, 8 delivery statuses with history, carrier + tracking number,
+  internal note, print, stock restored on cancellation, customer tracking page `#/suivi`,
+  readable order numbers `CH-YYMMDD-XXXX`. Logs also showed 6 restarts in 3 days, each wiping
+  the orders (free plan) — persistence decision pending with the owner.

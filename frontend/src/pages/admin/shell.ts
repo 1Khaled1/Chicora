@@ -21,17 +21,19 @@ export async function adminShell(view: HTMLElement, active: string, opts: { supe
   const departments = await loadAdminDepartments(); // includes hidden departments
   const items: [string, string, string][] = [
     ["/admin", "dashboard", t("bo.dashboard")],
+    ["/admin/orders", "receipt", t("bo.orders")],
     ...departments.map((d) => [`/admin/dept/${d.key}`, d.icon, loc(d, "name")] as [string, string, string]),
     ["/admin/departments", "shop", t("bo.departments")],
     ["/admin/catalog", "tag", t("bo.taxonomy")],
-    ["/admin/orders", "receipt", t("bo.orders")],
     ...(user.role === "superadmin" ? ([["/admin/admins", "shield", t("bo.admins")]] as [string, string, string][]) : []),
     ["/admin/account", "key", t("bo.account")],
   ];
   mount(
     view,
     html`<div class="bo">
-      <nav class="bo-nav glass" aria-label="${t("nav.backoffice")}">
+      <button type="button" class="btn bo-menu-btn" id="bo-menu" aria-expanded="false" aria-controls="bo-nav">
+        ${icon("menu")} <span>${items.find(([h]) => h === active)?.[2] ?? t("bo.menu")}</span> ${icon("arrow", "rot-down")}</button>
+      <nav class="bo-nav glass" id="bo-nav" aria-label="${t("nav.backoffice")}">
         <div class="bo-user"><span class="avatar" aria-hidden="true">${(user.name || user.email).slice(0, 1).toUpperCase()}</span>
           <div><b>${user.name}</b><small>${t(`role.${user.role}`)}</small></div></div>
         ${items.map(
@@ -42,6 +44,12 @@ export async function adminShell(view: HTMLElement, active: string, opts: { supe
       <section class="bo-main" id="bo-main"></section>
     </div>`,
   );
+  // phones: the menu is a labelled list that opens from a button (no hidden sideways scrolling)
+  const menuBtn = $("#bo-menu", view)!;
+  menuBtn.onclick = () => {
+    const open = view.querySelector(".bo")!.classList.toggle("menu-open");
+    menuBtn.setAttribute("aria-expanded", String(open));
+  };
   $("#logout", view)!.onclick = async () => {
     await api.post("/auth/logout").catch(() => {});
     setUser(null);

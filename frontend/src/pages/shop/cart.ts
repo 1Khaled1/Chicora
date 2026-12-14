@@ -56,6 +56,7 @@ export async function cartPage(ctx: Ctx) {
         <label>${t("cart.phone")}<input name="phone" required type="tel" maxlength="20" autocomplete="tel" placeholder="+216 …" dir="ltr" /></label>
         <label>${t("cart.city")}<input name="city" required maxlength="60" autocomplete="address-level2" /></label>
         <label>${t("cart.address")}<textarea name="address" required maxlength="200" rows="2" autocomplete="street-address"></textarea></label>
+        <label>${t("cart.note")}<textarea name="note" maxlength="300" rows="2"></textarea></label>
         <div class="total"><span>${t("cart.total")}</span><b>${money(total)}</b></div>
         <p class="form-error" role="alert"></p>
         <button class="btn primary wide" type="submit">${icon("check")} ${t("cart.confirm")}</button>
@@ -84,7 +85,13 @@ export async function cartPage(ctx: Ctx) {
         items: valid.map((l) => ({ product_id: l.product_id, size: l.size, qty: l.qty })),
       });
       saveCart([]);
-      mount(view, html`<div class="empty glass success">${icon("check")}<p>${t("cart.success", { n: order.number })}</p><a class="btn primary" href="#/shop">${t("nav.shop")}</a></div>`);
+      // remembered on this phone so "Suivre ma commande" is pre-filled
+      localStorage.setItem("chicora.lastOrder", JSON.stringify({ number: order.number, phone: String(fd.get("phone") || "") }));
+      mount(view, html`<div class="empty glass success">${icon("check")}<p>${t("cart.success", { n: order.number })}</p>
+        <p>${t("cart.success_number")} : <b class="mono order-number">${order.number}</b></p>
+        <p class="muted">${t("cart.success_keep")}</p>
+        <div class="row-btns"><a class="btn primary" href="#/suivi?n=${order.number}">${icon("truck")} ${t("track.link")}</a>
+        <a class="btn" href="#/shop">${t("nav.shop")}</a></div></div>`);
     } catch (err) {
       $(".form-error", form)!.textContent = tErr((err as ApiError).code);
       toast(tErr((err as ApiError).code), "error");

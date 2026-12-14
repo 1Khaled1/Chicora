@@ -42,6 +42,7 @@ export function renderShell() {
       </div>
       <nav class="drawer-nav">
         ${links().map((l) => html`<a href="${l.href}" data-link data-close>${icon(l.ic)}<span>${l.label}</span></a>`)}
+        <a href="#/suivi" data-link data-close>${icon("truck")}<span>${t("track.title")}</span></a>
         <a href="#/cart" data-link data-close>${icon("bag")}<span>${t("nav.cart")}</span>${n ? html`<span class="pill">${n}</span>` : ""}</a>
         <hr />
         <a href="${user ? "#/admin" : "#/login"}" data-link data-close>${icon(user ? "dashboard" : "user")}<span>${user ? t("nav.backoffice") : t("nav.login")}</span></a>
@@ -56,6 +57,7 @@ export function renderShell() {
     $("#footer")!,
     html`<div class="footer-inner">
       <span class="brand">${logoMark(26)}<b>chicora</b></span>
+      <a class="link" href="#/suivi">${icon("truck")} ${t("track.title")}</a>
       <span>© ${new Date().getFullYear()} Chicora. ${t("footer.rights")} ${t("footer.made")}</span>
     </div>`,
   );

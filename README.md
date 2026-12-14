@@ -62,6 +62,9 @@ On the free plan, data resets whenever the service restarts (see VISION.md, *Kno
 | POST | `/api/admins/<id>/suspend` · `/activate` · `/reset-password` | superadmin |
 | GET | `/api/products`, `/api/products/<id>` | public |
 | POST | `/api/orders` | public |
+| POST | `/api/orders/track` (number + phone) | public, rate-limited |
+| GET | `/api/admin/orders?status=&q=` · `/api/admin/orders/<id>` | signed in |
+| PATCH | `/api/admin/orders/<id>` (status, carrier, tracking_number, internal_note) | signed in |
 | GET/POST/PUT/DELETE | `/api/admin/products[/<id>]` | signed in |
 | POST | `/api/admin/uploads` (multipart `file`) → `{url}` | signed in |
 | GET | `/uploads/<name>` | public |
@@ -73,6 +76,6 @@ On the free plan, data resets whenever the service restarts (see VISION.md, *Kno
 | GET | `/api/types?department=` | public |
 | POST/PATCH/DELETE | `/api/admin/types[/<key>]` | signed in |
 | GET/POST/DELETE | `/api/admin/brands[/<id>]` | signed in |
-| GET/PATCH | `/api/admin/orders[/<id>]`, GET `/api/admin/stats` | signed in |
+| GET | `/api/admin/stats` | signed in |
 
 Every `POST/PUT/PATCH/DELETE` must send the header `X-Chicora: 1` (CSRF guard).

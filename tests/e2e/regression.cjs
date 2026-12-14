@@ -131,7 +131,7 @@ const PHOTO2 = makePhoto(path.join(tmp, 'photo2.png'), 900, 900, 120);
   await login(p, ADMIN, PW);
   check('Login: superadmin reaches dashboard', (await p.locator('.bo-head h1').textContent()).startsWith('Bonjour'));
   const stats = await p.locator('.stat').count();
-  check('Dashboard: stat tiles incl. per department', stats === 8, `${stats} tiles`);
+  check('Dashboard: tiles for orders, revenue, each department, low stock', stats === 6, `${stats} tiles`);
 
   // ---------- admins: create, suspend, reset ----------
   await p.goto(B + '#/admin/admins'); await p.waitForTimeout(700);
@@ -212,12 +212,42 @@ const PHOTO2 = makePhoto(path.join(tmp, 'photo2.png'), 900, 900, 120);
   check('Accessoires form: new only (no condition field)', (await p.locator('#pform select[name=condition]').count()) === 0 && (await p.locator('#pform .note').count()) === 1);
   await p.keyboard.press('Escape');
 
-  // ---------- orders ----------
-  await p.goto(B + '#/admin/orders'); await p.waitForTimeout(700);
-  check('Orders: the shop order is listed', (await p.locator('tbody tr').count()) === 1);
-  await p.selectOption('[data-order]', 'confirmed'); await p.waitForTimeout(600);
-  const ord = (await (await p.request.get(B + 'api/admin/orders')).json()).orders[0];
-  check('Orders: status change saved, stock & price from server', ord.status === 'confirmed' && ord.total === 258);
+  // ---------- orders (reported: the admin could not find them on his phone) ----------
+  await p.goto(B + '#/admin'); await p.waitForTimeout(700);
+  check('Orders: dashboard tile and list show the order to process',
+    (await p.locator('.stat-main .stat-value').textContent()) === '1' && (await p.locator('.mini-orders li').count()) === 1);
+  await p.locator('.mini-orders a').click(); await p.waitForTimeout(700);
+  const detail = await p.locator('#bo-main').textContent();
+  check('Orders: detail page shows customer, phone, delivery address, items and total',
+    detail.includes('Sami') && detail.includes('+216 22 333 444') && detail.includes('Rue 1') && detail.includes('Tunis')
+    && (await p.locator('.order-items li').count()) === 1 && (await p.locator('a[href^="tel:"]').count()) === 1);
+  for (const st of ['confirmed', 'preparing', 'handed_over']) {
+    await p.selectOption('#oform [name=status]', st); await p.click('#oform button[type=submit]'); await p.waitForTimeout(500);
+  }
+  await p.selectOption('#oform [name=status]', 'tracking_available'); await p.click('#oform button[type=submit]'); await p.waitForTimeout(500);
+  check('Orders: "Numéro de suivi disponible" needs a tracking number', (await p.locator('#oform .form-error').textContent()).includes('suivi'));
+  await p.fill('#oform [name=carrier]', 'Aramex'); await p.fill('#oform [name=tracking_number]', 'TRK-778899');
+  await p.click('#oform button[type=submit]'); await p.waitForTimeout(600);
+  await p.selectOption('#oform [name=status]', 'in_delivery'); await p.click('#oform button[type=submit]'); await p.waitForTimeout(600);
+  const ord = (await (await p.request.get(B + 'api/admin/orders?status=')).json()).orders[0];
+  check('Orders: delivery steps recorded in the history (who + when), stock & price from server',
+    ord.status === 'in_delivery' && ord.tracking_number === 'TRK-778899' && ord.total === 258
+    && ord.history.map(h => h.status).join() === 'pending,confirmed,preparing,handed_over,tracking_available,in_delivery'
+    && ord.history.slice(1).every(h => h.by));
+  await p.goto(B + '#/admin/orders?q=333444'); await p.waitForTimeout(600);
+  check('Orders: search by phone number finds the order', (await p.locator('.order-card').count()) === 1);
+  const phoneAdmin = await mk({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await login(phoneAdmin, ADMIN, PW);
+  await phoneAdmin.click('#bo-menu'); await phoneAdmin.waitForTimeout(300);
+  check('Orders: on a phone, the backoffice menu shows "Commandes" with its label',
+    await phoneAdmin.locator('.bo-nav a', { hasText: 'Commandes' }).isVisible());
+  // the customer follows the order with its number and phone
+  const buyer = await mk({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await buyer.goto(B + '#/suivi'); await buyer.waitForTimeout(400);
+  await buyer.fill('#tform [name=number]', ord.number); await buyer.fill('#tform [name=phone]', '22 333 444');
+  await buyer.click('#tform button[type=submit]'); await buyer.waitForTimeout(700);
+  const tr = await buyer.locator('.track-result').textContent();
+  check('Customer tracking: status + tracking number, no address', tr.includes('En cours de livraison') && tr.includes('TRK-778899') && !tr.includes('Rue 1'));
 
   // ---------- types & brands page ----------
   await p.goto(B + '#/admin/catalog?department=accessories'); await p.waitForTimeout(700);

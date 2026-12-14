@@ -117,12 +117,34 @@ export interface Brand {
   department: string;
 }
 
+export type OrderStatus =
+  | "pending" | "confirmed" | "preparing" | "handed_over" | "tracking_available" | "in_delivery" | "delivered" | "cancelled";
+
+export interface OrderItem {
+  product_id: string;
+  name_fr: string;
+  name_ar: string;
+  size: string;
+  qty: number;
+  unit_price: number;
+  image_url?: string | null;
+  illustration?: string;
+  palette?: string;
+  brand?: string;
+}
+
 export interface Order {
   id: string;
   number: string;
   customer: { name: string; phone: string; city: string; address: string };
-  items: { product_id: string; name_fr: string; name_ar: string; size: string; qty: number; unit_price: number }[];
+  customer_note: string;
+  items: OrderItem[];
   total: number;
-  status: string;
+  payment: string;
+  status: OrderStatus;
+  history: { status: OrderStatus; at: number; by: string | null }[];
+  carrier: string;
+  tracking_number: string;
+  internal_note: string;
   created_at: number;
 }

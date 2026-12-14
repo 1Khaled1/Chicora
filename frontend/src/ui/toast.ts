@@ -10,6 +10,7 @@ export function toast(message: string, kind: "ok" | "error" = "ok") {
     host.setAttribute("aria-live", "polite");
     document.body.append(host);
   }
+  host.replaceChildren(); // never stack messages over the content
   const el = document.createElement("div");
   el.className = `toast glass toast-${kind}`;
   mount(el, html`${icon(kind === "ok" ? "check" : "alert")}<span>${message}</span>`);

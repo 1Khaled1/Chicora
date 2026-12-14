@@ -1,6 +1,9 @@
+import json
+import re
 import pytest
 
 from app import create_app
+from app.orders import track_limit
 from app.security import login_ip_limit, order_limit, throttle
 
 H = {"X-Chicora": "1"}
@@ -12,6 +15,7 @@ def app(tmp_path):
     throttle._fails.clear()
     login_ip_limit.clear()
     order_limit.clear()
+    track_limit.clear()
     return create_app({
         "DATA_DIR": tmp_path, "TESTING": True, "SESSION_COOKIE_SECURE": False,
         "BOOTSTRAP_ADMIN_EMAIL": ADMIN[0], "BOOTSTRAP_ADMIN_PASSWORD": ADMIN[1],
@@ -389,3 +393,81 @@ def test_client_ip_header_when_configured(tmp_path):
                              "X-Forwarded-For": f"10.9.9.{i}, 172.16.0.{i}"}).status_code
              for i in range(6)]
     assert codes[-1] == 429, codes
+
+
+def _place_order(client, qty=1, phone="+216 22 333 444"):
+    p = next(x for x in client.get("/api/products").json["products"] if x["stock"] >= 5)
+    order = {"customer": {"name": "Sami Ben Ali", "phone": phone, "city": "Sousse",
+                          "address": "12 rue de Marseille, appt 3", "note": "Sonner deux fois"},
+             "items": [{"product_id": p["id"], "size": (p["sizes"] or [""])[0], "qty": qty}]}
+    r = client.post("/api/orders", json=order, headers=H)
+    assert r.status_code == 201, r.json
+    return r.json["order"], p
+
+
+def test_order_details_statuses_and_tracking(client):
+    placed, prod = _place_order(client, qty=2)
+    assert re.match(r"^CH-\d{6}-[A-Z0-9]{4}$", placed["number"])
+    assert client.get("/api/admin/orders").status_code == 401
+    login(client)
+
+    # the admin finds it by number, name or phone, and sees every detail
+    for q in (placed["number"], "ben ali", "22333"):
+        found = client.get(f"/api/admin/orders?q={q}").json["orders"]
+        assert [o["number"] for o in found] == [placed["number"]], q
+    o = client.get(f"/api/admin/orders/{placed['id']}").json["order"]
+    assert o["customer"]["address"] == "12 rue de Marseille, appt 3" and o["customer_note"] == "Sonner deux fois"
+    assert o["items"][0]["qty"] == 2 and o["status"] == "pending" and len(o["history"]) == 1
+    assert client.get("/api/admin/orders?status=to_process").json["counts"]["pending"] == 1
+
+    # the delivery steps, each one recorded with who and when
+    for st in ("confirmed", "preparing", "handed_over"):
+        r = client.patch(f"/api/admin/orders/{placed['id']}", json={"status": st}, headers=H)
+        assert r.status_code == 200 and r.json["order"]["status"] == st
+    r = client.patch(f"/api/admin/orders/{placed['id']}", json={"status": "tracking_available"}, headers=H)
+    assert r.json["error"] == "tracking_required"
+    r = client.patch(f"/api/admin/orders/{placed['id']}", json={
+        "status": "tracking_available", "carrier": "Rapid-Poste", "tracking_number": "RR123456789TN",
+        "internal_note": "Colis fragile"}, headers=H)
+    o = r.json["order"]
+    assert o["status"] == "tracking_available" and o["tracking_number"] == "RR123456789TN"
+    assert [h["status"] for h in o["history"]] == ["pending", "confirmed", "preparing", "handed_over", "tracking_available"]
+    assert o["history"][-1]["by"] == "Super Admin"
+    assert client.patch(f"/api/admin/orders/{placed['id']}", json={"status": "shipped"}, headers=H).json["error"] == "invalid_status"
+    for st in ("in_delivery", "delivered"):
+        client.patch(f"/api/admin/orders/{placed['id']}", json={"status": st}, headers=H)
+
+    # the customer follows the order with number + phone (no address, no internal note)
+    client.post("/api/auth/logout", headers=H)
+    r = client.post("/api/orders/track", json={"number": placed["number"].lower(), "phone": "22 333 444"}, headers=H)
+    t = r.json["order"]
+    assert r.status_code == 200 and t["status"] == "delivered" and t["tracking_number"] == "RR123456789TN"
+    assert "address" not in json.dumps(t) and "Colis fragile" not in json.dumps(t)
+    assert client.post("/api/orders/track", json={"number": placed["number"], "phone": "99 999 999"},
+                       headers=H).json["error"] == "order_not_found"
+
+
+def test_cancel_restocks_and_is_final(client):
+    placed, prod = _place_order(client, qty=3)
+    stock_after_order = client.get(f"/api/products/{prod['id']}").json["product"]["stock"]
+    assert stock_after_order == prod["stock"] - 3
+    login(client)
+    client.patch(f"/api/admin/orders/{placed['id']}", json={"status": "cancelled"}, headers=H)
+    assert client.get(f"/api/products/{prod['id']}").json["product"]["stock"] == prod["stock"]
+    assert client.patch(f"/api/admin/orders/{placed['id']}", json={"status": "confirmed"},
+                        headers=H).json["error"] == "order_closed"
+
+
+def test_order_lookup_is_rate_limited(client):
+    codes = [client.post("/api/orders/track", json={"number": f"CH-261214-AAA{i % 10}", "phone": "22333444"},
+                         headers=H).status_code for i in range(16)]
+    assert codes[:15] == [404] * 15 and codes[15] == 429
+
+
+def test_legacy_order_statuses_are_mapped(app, client):
+    app.store.insert("orders", {"id": "old1", "number": "CH-000001", "status": "shipped", "created_at": 1,
+                                "customer": {"name": "A", "phone": "+216 1", "city": "T", "address": "R"},
+                                "items": [], "total": 0})
+    login(client)
+    o = client.get("/api/admin/orders/old1").json["order"]
+    assert o["status"] == "handed_over" and [h["status"] for h in o["history"]] == ["pending", "handed_over"]

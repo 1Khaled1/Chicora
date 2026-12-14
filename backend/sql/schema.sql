@@ -109,12 +109,18 @@ CREATE TABLE products (
 
 CREATE TABLE orders (
   id          CHAR(16)      PRIMARY KEY,
-  number      VARCHAR(16)   NOT NULL UNIQUE,
+  number      VARCHAR(16)   NOT NULL UNIQUE,   -- CH-YYMMDD-XXXX
   customer    JSON          NOT NULL,
   items       JSON          NOT NULL,
   total       DECIMAL(10,3) NOT NULL,
   payment     VARCHAR(30)   NOT NULL DEFAULT 'cash_on_delivery',
-  status      ENUM('pending','confirmed','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending',
+  status      ENUM('pending','confirmed','preparing','handed_over','tracking_available','in_delivery',
+                   'delivered','cancelled') NOT NULL DEFAULT 'pending',
+  history     JSON          NOT NULL,          -- [{status, at, by}] every change, who and when
+  customer_note VARCHAR(300) NOT NULL DEFAULT '',
+  carrier     VARCHAR(60)   NOT NULL DEFAULT '',
+  tracking_number VARCHAR(60) NOT NULL DEFAULT '',
+  internal_note VARCHAR(1000) NOT NULL DEFAULT '',
   created_at  INT UNSIGNED  NOT NULL,
   updated_at  INT UNSIGNED  NULL,
   INDEX idx_status (status, created_at)

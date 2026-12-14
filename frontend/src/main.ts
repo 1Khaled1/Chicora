@@ -17,7 +17,8 @@ import { html, mount } from "./lib/html";
 import { accountPage } from "./pages/admin/account";
 import { adminsPage } from "./pages/admin/admins";
 import { dashboardPage } from "./pages/admin/dashboard";
-import { ordersAdminPage } from "./pages/admin/orders";
+import { orderDetailPage, ordersAdminPage } from "./pages/admin/orders";
+import { trackPage } from "./pages/shop/track";
 import { departmentsPage } from "./pages/admin/departments";
 import { deptAdminPage } from "./pages/admin/products";
 import { taxonomyPage } from "./pages/admin/taxonomy";
@@ -48,6 +49,8 @@ for (const k of ["fashion", "appliances", "accessories"]) route(`/admin/${k}`, (
 route("/admin/products", () => navigate("/admin/dept/fashion"));
 route("/admin/catalog", taxonomyPage);
 route("/admin/orders", ordersAdminPage);
+route("/admin/orders/:id", orderDetailPage);
+route("/suivi", trackPage);
 route("/admin/admins", adminsPage);
 route("/admin/account", accountPage);
 fallback(({ view }) =>

@@ -8,8 +8,9 @@ from flask import Blueprint, current_app, g, jsonify, request
 from .media import LOCAL_URL_RE, product_images, remove_if_orphan
 
 MAX_IMAGES = 8
-from .security import client_ip, error, login_required, new_id, now, order_limit
+from .security import error, login_required, new_id, now
 from .departments import PALETTES, active_dept_keys, categories_of, category_labels, get_dept
+from .orders import TO_PROCESS, normalize
 from .taxonomy import ensure_brand, type_exists, types_by_key
 
 bp = Blueprint("catalog", __name__, url_prefix="/api")
@@ -18,8 +19,6 @@ CONDITIONS = ("new", "used")
 # Departments, their categories (departments.py) and product types (taxonomy.py) are data
 # managed from the backoffice; a department's record says which rules its products follow.
 GRADES = ("like_new", "very_good", "good")  # only for used items
-ORDER_STATUSES = ("pending", "confirmed", "shipped", "delivered", "cancelled")
-PHONE_RE = re.compile(r"^[+\d][\d\s]{7,18}$")
 URL_RE = re.compile(r"^https://[^\s\"'<>]{4,500}$")
 
 
@@ -80,57 +79,6 @@ def get_product(pid):
     if not p or not p.get("active") or _dept(p) not in active_dept_keys():
         return error("not_found", 404)
     return jsonify({"product": _public(p)})
-
-
-@bp.post("/orders")
-def create_order():
-    if order_limit.exceeded(client_ip()):
-        return error("too_many_orders", 429)
-    body = request.get_json(silent=True) or {}
-    cust = body.get("customer") or {}
-    name = str(cust.get("name", "")).strip()[:80]
-    phone = str(cust.get("phone", "")).strip()[:20]
-    city = str(cust.get("city", "")).strip()[:60]
-    address = str(cust.get("address", "")).strip()[:200]
-    if not (name and city and address) or not PHONE_RE.match(phone):
-        return error("invalid_customer")
-    raw = body.get("items")
-    if not isinstance(raw, list) or not 0 < len(raw) <= 30:
-        return error("invalid_items")
-
-    store = current_app.store
-    lines, total = [], 0.0
-    for it in raw:
-        if not isinstance(it, dict):
-            return error("invalid_items")
-        p = store.get("products", str(it.get("product_id", "")))
-        try:
-            qty = int(it.get("qty", 1))
-        except (TypeError, ValueError):
-            return error("invalid_items")
-        if not p or not p.get("active") or not 1 <= qty <= 10:
-            return error("invalid_items")
-        if p["stock"] < qty:
-            return error("out_of_stock", 409)
-        size = str(it.get("size", ""))[:10]
-        if p.get("sizes") and size not in p["sizes"]:
-            return error("invalid_size")
-        lines.append({"product_id": p["id"], "name_fr": p["name_fr"], "name_ar": p["name_ar"],
-                      "size": size, "qty": qty, "unit_price": p["price"]})
-        total += p["price"] * qty
-
-    for ln in lines:  # price & stock are always taken from the server, never the client
-        p = store.get("products", ln["product_id"])
-        store.update("products", p["id"], {"stock": p["stock"] - ln["qty"]})
-
-    order_limit.hit(client_ip())
-    order = store.insert("orders", {
-        "id": new_id(), "number": f"CH-{now() % 1000000:06d}",
-        "customer": {"name": name, "phone": phone, "city": city, "address": address},
-        "items": lines, "total": round(total, 3), "payment": "cash_on_delivery",
-        "status": "pending", "created_at": now(),
-    })
-    return jsonify({"order": {"id": order["id"], "number": order["number"], "total": order["total"]}}), 201
 
 
 # ---------------- backoffice ----------------
@@ -298,37 +246,18 @@ def admin_delete_product(pid):
     return jsonify({"ok": True})
 
 
-@bp.get("/admin/orders")
-@login_required
-def admin_orders():
-    items = sorted(current_app.store.all("orders"), key=lambda o: -o.get("created_at", 0))
-    return jsonify({"orders": items})
-
-
-@bp.patch("/admin/orders/<oid>")
-@login_required
-def admin_update_order(oid):
-    status = (request.get_json(silent=True) or {}).get("status")
-    if status not in ORDER_STATUSES:
-        return error("invalid_status")
-    o = current_app.store.update("orders", oid, {"status": status, "updated_at": now()})
-    if not o:
-        return error("not_found", 404)
-    return jsonify({"order": o})
-
-
 @bp.get("/admin/stats")
 @login_required
 def admin_stats():
     s = current_app.store
-    products, orders = s.all("products"), s.all("orders")
+    products, orders = s.all("products"), [normalize(o) for o in s.all("orders")]
     return jsonify({
         "products": len(products),
         "products_new": sum(1 for p in products if p["condition"] == "new"),
         "products_used": sum(1 for p in products if p["condition"] == "used"),
         "low_stock": sum(1 for p in products if p.get("stock", 0) <= 2),
         "orders": len(orders),
-        "orders_pending": sum(1 for o in orders if o["status"] == "pending"),
+        "orders_pending": sum(1 for o in orders if o["status"] in TO_PROCESS),
         "revenue": round(sum(o["total"] for o in orders if o["status"] != "cancelled"), 3),
         "admins": len(s.all("users")),
         "departments": {d["key"]: sum(1 for p in products if _dept(p) == d["key"])
