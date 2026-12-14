@@ -13,7 +13,7 @@ with cash on delivery. Departments and their categories are managed from the bac
 (*Rayons & catégories*), so new tabs can be added without code. It started with three. The first two sell **new** and **hand-checked second-hand / occasion** items side
 by side:
 
-- **Vêtements** — clothes, shoes and accessories (sizes XS–XXL, shoes EU 20–48).
+- **Vêtements** — clothes, shoes and accessories (sizes XXS–5XL, EU 32–56, kids 3 months–16 years; shoes EU 20–48).
 - **Électroménager** — fridges, washing machines, dishwashers, cookers, microwaves, air
   conditioners, small appliances (optional warranty in months, no sizes).
 - **Accessoires** — **new only**: bags, wallets, belts, watches, sunglasses, jewellery,
@@ -98,7 +98,7 @@ over. Email delivery is Phase 3.
 - [x] Admin management: create, suspend/reactivate, roles
 - [x] Backoffice: dashboard, products CRUD, orders status
 - [x] Product photos: up to 8 per article (uploads and/or https links, reorderable, first = main), resized in the browser; SVG illustration in a chosen colour when there is none; thumbnails on the product page
-- [x] Size picker: clothing XS · S · M · L · XL · XXL (buttons), shoes EU 20 → 48 (baby to adult) as a *from … to …* pair of drop-downs, plus free sizes (jeans 36, kids 6A)
+- [x] Size picker: clothing in three systems behind a switch — letters XXS → 5XL, EU numbers 32 → 56 (trousers, jeans), kids 3M → 16A — with a count per system (buttons), shoes EU 20 → 48 (baby to adult) as a *from … to …* pair of drop-downs, plus free sizes (jeans 36, kids 6A)
 - [x] Électroménager department (new + occasion): shop filter, home cards, own backoffice section, warranty field, SVG illustrations
 - [x] Product types managed in the backoffice (create from the product form or *Types & marques*, FR + AR names, SVG drawing); brand suggestions pre-filled (Nike, Adidas, Chanel, Samsung, Bosch…) and auto-extended
 - [x] Accessoires department, new items only (enforced by the API; no Neuf/Occasion switch in the shop)
@@ -143,6 +143,7 @@ over. Email delivery is Phase 3.
 | 2026-12-10 | Security is tested continuously, not once | Static analysis and dependency audits catch known flaws in our code and libraries; `security_check.py` attacks the running app (CSRF, access control, brute force, traversal, injection, uploads, headers) read-only against production; ZAP adds an independent passive scan. Test tools live in `requirements-dev.txt`, never in the production image. |
 | 2026-12-10 | One command runs every test (`scripts/test-all.sh`) and CI runs it on each push | The browser test starts from a fresh server and covers every feature the owner asked for, so a change that breaks an earlier feature is caught before it reaches Render. Every new feature adds its own checks. |
 | 2026-12-09 | gunicorn with 1 worker | JSON store and login throttle live in one process. Revisit in Phase 2. |
+| 2026-12-14 | Clothing sizes come in three systems behind one switch | Letters (XXS–5XL), EU numbers (32–56) and kids (3M–16A) cover what shops sell without free typing. One product can mix systems; the switch shows how many sizes each holds, opens on the one with most, and the saved list keeps a fixed order (letters, EU, kids, then free sizes). |
 
 ## 7. Known limits (Phase 1)
 
@@ -230,3 +231,6 @@ over. Email delivery is Phase 3.
   internal note, print, stock restored on cancellation, customer tracking page `#/suivi`,
   readable order numbers `CH-YYMMDD-XXXX`. Logs also showed 6 restarts in 3 days, each wiping
   the orders (free plan) — persistence decision pending with the owner.
+- **2026-12-14** — More clothing sizes: XXS and 3XL–5XL added to the letters, plus EU 32–56 and
+  kids 3M–16A behind a switch above the size buttons. Fixed the form widening on phones (a
+  fieldset grows to its widest child). e2e 70/70.

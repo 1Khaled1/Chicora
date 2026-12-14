@@ -8,7 +8,7 @@ import { garment, PALETTES } from "../../ui/garment";
 import { icon } from "../../ui/icons";
 import { attachCombobox } from "../../ui/combobox";
 import { toast } from "../../ui/toast";
-import { CLOTHING_SIZES, ILLUSTRATIONS, SHOE_SIZES, usedLabel } from "../../catalog-meta";
+import { CLOTHING_SIZES, ILLUSTRATIONS, SHOE_SIZES, SIZE_SYSTEMS, type SizeSystem, usedLabel } from "../../catalog-meta";
 import { deptOf } from "../../state";
 import { visual } from "../shop/common";
 import { adminShell, boHead } from "./shell";
@@ -165,6 +165,11 @@ async function openForm(ctx: Ctx, p: Product | null, d: Department) {
           <button type="button" class="btn sm ghost" id="psizes-none">${t("bo.clear_sizes")}</button>
           <span class="hint">${t("bo.sizes_hint")}</span>
         </div>
+        <div class="seg size-systems" id="psizes-sys" role="group" aria-label="${t("bo.size_system")}">
+          ${(Object.keys(SIZE_SYSTEMS) as SizeSystem[]).map(
+            (k) => html`<button type="button" class="seg-btn" data-sys="${k}">${t(`bo.size_sys_${k}`)}<span class="sys-count"></span></button>`,
+          )}
+        </div>
         <div class="size-grid" id="psizes" dir="ltr"></div>
         <label>${t("bo.sizes_extra")}<input id="psizes-extra" maxlength="80" dir="ltr" value="${extraSizes.join(", ")}" /></label>
       </fieldset>` : ""}
@@ -309,14 +314,32 @@ async function openForm(ctx: Ctx, p: Product | null, d: Department) {
     }
   });
 
-  const presets = () => (kindIllu() === "shoes" ? SHOE_SIZES : CLOTHING_SIZES);
+  // open on the size system holding most of the product's sizes (letters by default)
+  let sizeSys: SizeSystem = (Object.keys(SIZE_SYSTEMS) as SizeSystem[]).reduce((best, k) =>
+    SIZE_SYSTEMS[k].filter((v) => chosen.has(v)).length > SIZE_SYSTEMS[best].filter((v) => chosen.has(v)).length ? k : best,
+  "letters" as SizeSystem);
+  const presets = (): readonly string[] => (kindIllu() === "shoes" ? SHOE_SIZES : SIZE_SYSTEMS[sizeSys]);
   const sizeGrid = $("#psizes", dlg);
+  // how many sizes are ticked in each system, so none is forgotten when switching
+  const updateSysCounts = () =>
+    dlg.querySelectorAll<HTMLElement>("#psizes-sys [data-sys]").forEach((b) => {
+      const n = SIZE_SYSTEMS[b.dataset.sys as SizeSystem].filter((v) => chosen.has(v)).length;
+      b.querySelector(".sys-count")!.textContent = n ? ` (${n})` : "";
+    });
   if (sizeGrid) {
     // clothing only: XS–XXL, or EU 20–48 when the type is shoes
     const renderSizes = () => {
       const shoes = presets() === SHOE_SIZES;
       $("#psizes-legend", dlg)!.textContent = t(shoes ? "bo.shoe_sizes" : "bo.sizes");
       $("#psizes-tools", dlg)!.hidden = shoes;
+      const sys = $("#psizes-sys", dlg)!;
+      sys.hidden = shoes;
+      sys.querySelectorAll<HTMLButtonElement>("[data-sys]").forEach((b) => {
+        const on = b.dataset.sys === sizeSys;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      updateSysCounts();
       sizeGrid.classList.toggle("is-range", shoes);
       if (shoes) {
         // Shoes: a "from … to …" pair of drop-downs instead of 29 buttons.
@@ -355,8 +378,15 @@ async function openForm(ctx: Ctx, p: Product | null, d: Department) {
       }
       if (el.checked) chosen.add(el.value);
       else chosen.delete(el.value);
+      updateSysCounts();
     });
     $<HTMLSelectElement>("[name=kind]", dlg)!.addEventListener("change", renderSizes);
+    $("#psizes-sys", dlg)!.addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-sys]");
+      if (!b) return;
+      sizeSys = b.dataset.sys as SizeSystem;
+      renderSizes();
+    });
     $("#psizes-all", dlg)!.onclick = () => {
       presets().forEach((v) => chosen.add(v));
       renderSizes();
@@ -397,7 +427,9 @@ async function openForm(ctx: Ctx, p: Product | null, d: Department) {
     body.department = dept;
     if (sizeGrid) {
       const extra = $<HTMLInputElement>("#psizes-extra", dlg)!.value.split(/[,\s]+/).filter(Boolean);
-      body.sizes = [...presets().filter((v) => chosen.has(v)), ...extra];
+      // clothing: every system in order (letters, EU, kids); shoes: the range only
+      const all = kindIllu() === "shoes" ? SHOE_SIZES : CLOTHING_SIZES;
+      body.sizes = [...all.filter((v) => chosen.has(v)), ...extra];
     } else {
       body.sizes = [];
     }

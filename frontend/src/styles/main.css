@@ -2820,3 +2820,27 @@ a.stat:hover {
     background: #fff;
   }
 }
+/* clothing size systems: letters / EU numbers / kids */
+.size-systems {
+  margin-block-end: 10px;
+  flex-wrap: wrap;
+  overflow: visible;
+  border-radius: var(--radius);
+}
+/* a fieldset grows to its widest child by default; let the switch scroll instead */
+.size-picker {
+  min-inline-size: 0;
+}
+.size-systems .seg-btn {
+  white-space: nowrap;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.size-systems .seg-btn.on {
+  background: #fff;
+}
+.size-systems .sys-count {
+  color: var(--orange);
+  font-weight: 600;
+}

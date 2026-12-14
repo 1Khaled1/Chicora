@@ -195,10 +195,30 @@ const PHOTO2 = makePhoto(path.join(tmp, 'photo2.png'), 900, 900, 120);
   await p.fill('[name=name_fr]', 'Gilet laine'); await p.fill('[name=name_ar]', 'صدرية'); await p.fill('[name=price]', '60');
   await p.fill('#purl', 'https://example.com/gilet.jpg'); await p.press('#purl', 'Enter');
   check('Photos: image link added with Enter (form not submitted)', (await p.locator('#pgallery .gallery-item').count()) === 1 && (await p.locator('#pdlg[open]').count()) === 1);
+  const letters = await p.locator('#psizes .size-chip').allTextContents();
+  check('Letter sizes go from XXS to 5XL', letters.join() === 'XXS,XS,S,M,L,XL,XXL,3XL,4XL,5XL');
   await p.locator('.size-chip', { hasText: /^M$/ }).click();
+  await p.locator('.size-chip', { hasText: /^5XL$/ }).click();
+  await p.click('#psizes-sys [data-sys=eu]');
+  const eu = await p.locator('#psizes .size-chip').allTextContents();
+  await p.locator('.size-chip', { hasText: /^40$/ }).click();
+  await p.click('#psizes-sys [data-sys=kids]');
+  const kids = await p.locator('#psizes .size-chip').allTextContents();
+  await p.locator('.size-chip', { hasText: /^6A$/ }).click();
+  check('Size systems: EU 32–56 and kids 3M–16A, counts shown on the switch', eu[0] === '32' && eu.at(-1) === '56' && kids[0] === '3M' && kids.at(-1) === '16A'
+    && (await p.locator('#psizes-sys [data-sys=letters]').textContent()).includes('(2)'));
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(200);
+  check('Phone: size switch fits the form (no sideways scroll)', await p.evaluate(() => {
+    const d = document.querySelector('#pdlg'), s = document.querySelector('#psizes-sys');
+    return d.scrollWidth <= d.clientWidth && s.scrollWidth <= s.clientWidth; }));
+  await p.setViewportSize({ width: 1360, height: 1000 }); await p.waitForTimeout(200);
   await p.click('#pform button[type=submit]'); await p.waitForTimeout(800);
   const gl = (await (await p.request.get(B + 'api/products?department=fashion')).json()).products.find(x => x.name_fr === 'Gilet laine');
-  check('Product with image link + custom type + clothing size', gl && gl.image_url === 'https://example.com/gilet.jpg' && gl.kind_label_fr === 'Gilet' && gl.sizes.join() === 'M');
+  check('Product with image link + custom type + sizes from all three systems', gl && gl.image_url === 'https://example.com/gilet.jpg' && gl.kind_label_fr === 'Gilet' && gl.sizes.join() === 'M,5XL,40,6A');
+  await p.locator('tbody tr', { hasText: 'Gilet laine' }).locator('[data-edit]').click(); await p.waitForTimeout(600);
+  check('Edit: sizes from every system stay ticked, none in "Autres tailles"', (await p.locator('#psizes input:checked').count()) === 2
+    && (await p.inputValue('#psizes-extra')) === '');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   // edit + delete
   p.once('dialog', d => d.accept());
   await p.locator('tbody tr', { hasText: 'Gilet laine' }).locator('[data-del]').click(); await p.waitForTimeout(700);

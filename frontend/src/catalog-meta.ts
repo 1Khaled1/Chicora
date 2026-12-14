@@ -19,7 +19,13 @@ export const ILLUSTRATIONS = ILLUSTRATION_GROUPS.flat();
 export const DEPT_ICONS = ["hanger", "washer", "watch", "shop", "sparkle", "box", "leaf", "tag", "image", "home", "truck", "bag"];
 export const PALETTE_NAMES = ["rose", "sand", "ink", "olive", "sky", "plum", "steel"];
 
-export const CLOTHING_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
+/** Clothing size systems, picked with a switch in the product form. */
+export const LETTER_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL"];
+export const EU_SIZES = Array.from({ length: 13 }, (_, i) => String(32 + 2 * i)); // EU 32 → 56 (trousers, jeans)
+export const KIDS_SIZES = ["3M", "6M", "12M", "18M", "2A", "3A", "4A", "5A", "6A", "8A", "10A", "12A", "14A", "16A"];
+export const SIZE_SYSTEMS = { letters: LETTER_SIZES, eu: EU_SIZES, kids: KIDS_SIZES } as const;
+export type SizeSystem = keyof typeof SIZE_SYSTEMS;
+export const CLOTHING_SIZES = [...LETTER_SIZES, ...EU_SIZES, ...KIDS_SIZES];
 export const SHOE_SIZES = Array.from({ length: 29 }, (_, i) => String(20 + i)); // EU 20 (baby) → 48
 
 /** "Seconde main" or "Occasion", depending on the department. */
